@@ -1,0 +1,39 @@
+services:
+  everyrank:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: everyrank
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-3000}:3000"
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=file:./data/everyrank.db
+      - NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL:-}
+      - IGDB_CLIENT_ID=${IGDB_CLIENT_ID:-}
+      - IGDB_CLIENT_SECRET=${IGDB_CLIENT_SECRET:-}
+      - ADMIN_TOKEN=${ADMIN_TOKEN:-}
+      - RESULT_TOKEN_SECRET=${RESULT_TOKEN_SECRET:-}
+      - MAX_UPLOADS_DIR_MB=${MAX_UPLOADS_DIR_MB:-500}
+    volumes:
+      - everyrank_data:/app/data
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["caddy"]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [everyrank]
+    environment:
+      - DOMAIN=${DOMAIN:-localhost}
+
+volumes:
+  everyrank_data:
+  caddy_data:
+  caddy_config:
