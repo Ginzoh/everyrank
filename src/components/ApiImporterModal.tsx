@@ -16,7 +16,13 @@ const MAX_BATCH_ANIME = 150
 
 type Provider = Pick<
   ImporterPlugin,
-  'id' | 'name' | 'badge' | 'filters' | 'description' | 'searchPlaceholder'
+  | 'id'
+  | 'name'
+  | 'badge'
+  | 'filters'
+  | 'description'
+  | 'searchPlaceholder'
+  | 'supportsItemSearch'
 >
 
 type ThemeBatchMode = 'OP' | 'ED' | 'ALL'
@@ -120,7 +126,15 @@ function ProviderBrowser({
   const [collections, setCollections] = useState<ImporterCollection[]>([])
   const [items, setItems] = useState<ImportedItemDraft[]>([])
   const [selected, setSelected] = useState<string[]>([])
+  const [selectedMap, setSelectedMap] = useState<
+    Record<string, ImportedItemDraft>
+  >({})
   const [quick, setQuick] = useState('')
+  const [remoteItems, setRemoteItems] = useState<ImportedItemDraft[] | null>(
+    null,
+  )
+  const [remoteSearching, setRemoteSearching] = useState(false)
+  const [remoteError, setRemoteError] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -150,7 +164,11 @@ function ProviderBrowser({
     setBusy(true)
     setError('')
     setSelected([])
+    setSelectedMap({})
     setItems([])
+    setRemoteItems(null)
+    setRemoteSearching(false)
+    setRemoteError('')
     setCollections([])
     setBatchThemes(null)
     setBatchError('')
@@ -173,16 +191,84 @@ function ProviderBrowser({
     return () => abort.abort()
   }, [term, filters, collection, provider.id, attempt])
 
+  useEffect(() => {
+    if (!collection || !provider.supportsItemSearch) {
+      setRemoteItems(null)
+      setRemoteSearching(false)
+      setRemoteError('')
+      return
+    }
+    const q = quick.trim()
+    if (q.length < 2) {
+      setRemoteItems(null)
+      setRemoteSearching(false)
+      setRemoteError('')
+      return
+    }
+    const abort = new AbortController()
+    setRemoteSearching(true)
+    setRemoteError('')
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams(filters)
+      params.set('id', collection.id)
+      params.set('q', q)
+      api<{ items?: ImportedItemDraft[] }>(
+        '/api/importers/' + provider.id + '/items?' + params,
+        { signal: abort.signal },
+      )
+        .then((data) => {
+          if (!abort.signal.aborted) setRemoteItems(data.items ?? [])
+        })
+        .catch((e) => {
+          if (!abort.signal.aborted) setRemoteError(errorMessage(e))
+        })
+        .finally(() => {
+          if (!abort.signal.aborted) setRemoteSearching(false)
+        })
+    }, 350)
+    return () => {
+      window.clearTimeout(timer)
+      abort.abort()
+    }
+  }, [quick, collection, filters, provider.id, provider.supportsItemSearch])
+
   const taken = new Set(existing.map(itemKey))
   const remaining = Math.max(0, MAX_LIST_ITEMS - existing.length)
   const isUserLibrary = provider.id === 'anilist-user'
 
-  const visible = items.filter((i) =>
+  const localVisible = items.filter((i) =>
     (i.title + ' ' + i.subtitle).toLowerCase().includes(quick.toLowerCase()),
   )
+  const visible = (() => {
+    if (!remoteItems) return localVisible
+    const merged = new Map<string, ImportedItemDraft>()
+    for (const item of remoteItems) merged.set(itemKey(item), item)
+    for (const item of localVisible) {
+      const k = itemKey(item)
+      if (!merged.has(k)) merged.set(k, item)
+    }
+    return [...merged.values()]
+  })()
 
-  const selectedItems = items.filter((i) => selected.includes(itemKey(i)))
+  const selectedItems = selected
+    .map((k) => selectedMap[k] ?? items.find((i) => itemKey(i) === k))
+    .filter((i): i is ImportedItemDraft => Boolean(i))
   const directImportable = selectedItems.filter((i) => !taken.has(itemKey(i)))
+
+  function toggleItemSelection(item: ImportedItemDraft, checked: boolean) {
+    const key = itemKey(item)
+    if (checked) {
+      setSelected((prev) => prev.filter((v) => v !== key))
+      setSelectedMap((prev) => {
+        const next = { ...prev }
+        delete next[key]
+        return next
+      })
+    } else {
+      setSelected((prev) => (prev.includes(key) ? prev : [...prev, key]))
+      setSelectedMap((prev) => ({ ...prev, [key]: item }))
+    }
+  }
 
   async function fetchBatchThemes() {
     const batchTargets = selectedItems
@@ -442,38 +528,50 @@ function ProviderBrowser({
           <input
             aria-label="Filter imported items"
             placeholder={
-              isUserLibrary ? 'Filter anime in this list…' : 'Filter items…'
+              isUserLibrary
+                ? 'Filter anime in this list…'
+                : provider.supportsItemSearch
+                  ? 'Search across all items in this wiki…'
+                  : 'Filter items…'
             }
             value={quick}
             onChange={(e) => setQuick(e.target.value)}
           />
+          {remoteSearching && (
+            <p role="status" className="muted" style={{ fontSize: 12 }}>
+              Searching full wiki for &ldquo;{quick.trim()}&rdquo;…
+            </p>
+          )}
+          {remoteError && <p role="alert">{remoteError}</p>}
           <div className="actions">
             <button
               className="btn secondary compact"
               onClick={() => {
-                if (isUserLibrary) {
-                  setSelected(
-                    Array.from(
-                      new Set([...selected, ...visible.map(itemKey)]),
-                    ).slice(0, MAX_LIST_ITEMS),
-                  )
-                } else {
-                  setSelected(
-                    Array.from(
-                      new Set([
-                        ...selected,
-                        ...visible
-                          .filter((i) => !taken.has(itemKey(i)))
-                          .map(itemKey),
-                      ]),
-                    ).slice(0, remaining),
-                  )
+                const candidates = isUserLibrary
+                  ? visible
+                  : visible.filter((i) => !taken.has(itemKey(i)))
+                const cap = isUserLibrary ? MAX_LIST_ITEMS : remaining
+                const nextKeys = Array.from(
+                  new Set([...selected, ...candidates.map(itemKey)]),
+                ).slice(0, cap)
+                const nextMap = { ...selectedMap }
+                for (const item of candidates) {
+                  const k = itemKey(item)
+                  if (nextKeys.includes(k)) nextMap[k] = item
                 }
+                setSelected(nextKeys)
+                setSelectedMap(nextMap)
               }}
             >
               Select all
             </button>
-            <button className="text-btn" onClick={() => setSelected([])}>
+            <button
+              className="text-btn"
+              onClick={() => {
+                setSelected([])
+                setSelectedMap({})
+              }}
+            >
               Clear
             </button>
             {items.some((i) => i.mediaType === 'audio' && i.mediaUrl) && (
@@ -501,13 +599,7 @@ function ProviderBrowser({
                       type="checkbox"
                       checked={isUserLibrary ? checked : checked || taken.has(key)}
                       disabled={disabled}
-                      onChange={() =>
-                        setSelected(
-                          checked
-                            ? selected.filter((v) => v !== key)
-                            : [...selected, key],
-                        )
-                      }
+                      onChange={() => toggleItemSelection(i, checked)}
                     />
                     <ItemAvatar title={i.title} src={i.imageUrl} />
                     <span>
@@ -568,13 +660,11 @@ function ProviderBrowser({
           ) : (
             <button
               className="btn primary"
-              disabled={!selected.length}
-              onClick={() =>
-                onImport(items.filter((i) => selected.includes(itemKey(i))))
-              }
+              disabled={!selectedItems.length}
+              onClick={() => onImport(selectedItems)}
             >
               <Download />
-              Import {selected.length} items
+              Import {selectedItems.length} items
             </button>
           )}
         </>

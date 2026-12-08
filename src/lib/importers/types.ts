@@ -42,10 +42,15 @@ export interface ImporterPlugin {
   category: 'anime' | 'music' | 'games' | 'movies' | 'custom'
   badge: string
   searchPlaceholder: string
+  supportsItemSearch?: boolean
   filters?: ImporterFilterOption[]
   collectionIdPattern?: RegExp
   searchCollections(query: string, filterValues?: Record<string, string>): Promise<ImporterCollection[]>
-  fetchItems(collectionId: string, filterValues?: Record<string, string>): Promise<ImportedItemDraft[]>
+  fetchItems(
+    collectionId: string,
+    filterValues?: Record<string, string>,
+    itemQuery?: string,
+  ): Promise<ImportedItemDraft[]>
 }
 
 export function cachedRequests(timeoutMs = 10_000) {

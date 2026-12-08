@@ -1,5 +1,5 @@
 import { fetchIgdbCharactersForGame, isIgdbConfigured, searchIgdbGamesForCharacters } from './igdb'
-import { isWikiArticle, queryWiki, safeWikiMedia, wikiCategoryPages, type WikiPage } from './mediawiki'
+import { isWikiArticle, queryWiki, safeWikiMedia, wikiCategoryPages, wikiSearch, type WikiPage } from './mediawiki'
 import { ImporterUserError, type ImporterCollection, type ImporterPlugin } from './types'
 
 const standaloneWikis = new Map([
@@ -26,6 +26,9 @@ const presets: WikiPreset[] = [
     categoryTitles: { Dark_Souls_Bosses: 'Dark_Souls:_Bosses', Dark_Souls_Characters: 'Dark_Souls:_Characters' },
   },
   { label: 'Genshin Impact', host: 'genshin-impact.fandom.com', categories: ['Playable_Characters', 'Weekly_Bosses', 'Factions'] },
+  {
+    label: 'Wuthering Waves', host: 'wutheringwaves.fandom.com', categories: ['Playable_Resonators', 'Bosses', 'Characters'], aliases: ['WuWa'],
+  },
   {
     label: 'Honkai: Star Rail', host: 'honkai-star-rail.fandom.com', categories: ['Playable_Characters', 'Factions', 'Bosses'], aliases: ['HSR', 'Honkai Star Rail'],
     categoryTitles: { Bosses: 'Echo_of_War_Enemies' },
@@ -73,8 +76,8 @@ const presets: WikiPreset[] = [
 const limits = ['40', '80', '120']
 const collectionIdPattern = /^(?:wiki:[a-z0-9.-]+:[A-Za-z0-9_ ()'.:&,%-]+|igdb-chars:[1-9]\d{0,9})$/
 const categoryIdCharacters = /^[A-Za-z0-9_ ()'.:&,%-]+$/
-const quickCategories = ['Characters', 'Bosses', 'Factions', 'Enemies', 'Weapons']
-const commonCategories = [...quickCategories, 'Playable_Characters', 'Locations', 'Companions', 'Maps', 'Champions', 'Agents', 'Fighters']
+const quickCategories = ['Playable_Characters', 'Playable_Resonators', 'Characters', 'Bosses', 'Factions', 'Enemies', 'Weapons']
+const commonCategories = [...quickCategories, 'Resonators', 'Locations', 'Companions', 'Maps', 'Champions', 'Agents', 'Fighters']
 const wikiSlugAliases = new Map([['sekiro', 'sekiro-shadows-die-twice']])
 
 export function resolveAllowedWikiApi(host: string): { apiUrl: string; label: string } | null {
@@ -171,7 +174,8 @@ export const gameWorlds: ImporterPlugin = {
   badge: 'Game Characters',
   category: 'games',
   description: 'Pick a game wiki (or type any *.fandom.com / *.wiki.gg domain) to import its characters, bosses, factions, companions, weapons, and more.',
-  searchPlaceholder: 'Search a game (e.g. Elden Ring, Genshin, BG3) or paste wiki domain',
+  searchPlaceholder: 'Search a game (e.g. Elden Ring, Genshin, WuWa, BG3) or paste wiki domain',
+  supportsItemSearch: true,
   filters: [{ id: 'limit', label: 'Limit', options: limits.map((value) => ({ value, label: value })) }],
   collectionIdPattern,
   async searchCollections(query) {
@@ -198,11 +202,13 @@ export const gameWorlds: ImporterPlugin = {
     ])
     return [...wikiMatches, ...igdbMatches]
   },
-  async fetchItems(collectionId, filters) {
+  async fetchItems(collectionId, filters, itemQuery) {
     if (!collectionIdPattern.test(collectionId)) throw new ImporterUserError('Invalid game wiki collection')
     const limit = Number(limits.find((option) => option === filters?.limit) ?? limits[0])
     if (collectionId.startsWith('igdb-chars:')) {
-      return fetchIgdbCharactersForGame(Number(collectionId.slice('igdb-chars:'.length)), limit)
+      const chars = await fetchIgdbCharactersForGame(Number(collectionId.slice('igdb-chars:'.length)), limit)
+      const q = itemQuery?.trim().toLowerCase()
+      return q ? chars.filter((c) => (c.title + ' ' + c.subtitle).toLowerCase().includes(q)) : chars
     }
     const [, host, rawCategory] = /^wiki:([^:]+):(.+)$/.exec(collectionId)!
     const wiki = resolveAllowedWikiApi(host)
@@ -223,16 +229,47 @@ export const gameWorlds: ImporterPlugin = {
     const include = (page: WikiPage) =>
       isWikiArticle(page) &&
       !indexTitles.includes(page.title.replace(/_/g, ' ').toLowerCase()) &&
-      !/\/(?:Gallery|Quotes|Dialogue|Lore|Story)$/i.test(page.title) &&
+      !/\/(?:Gallery|Quotes|Dialogue|Lore|Story|Voice-Overs|Media|Companion)$/i.test(page.title) &&
       !/^[^:/]+:/.test(page.title)
-    let pages = await wikiCategoryPages(wiki.apiUrl, upstreamCategory, limit, include)
-    if (!pages.length && host === 'stardewvalleywiki.com' && categoryLabel.toLowerCase() === 'villagers') {
-      const groups = await Promise.all(['NPCs', 'Marriage_candidates'].map((name) =>
-        wikiCategoryPages(wiki.apiUrl, name, limit, include),
-      ))
-      pages = [...new Map(groups.flat().map((page) => [page.pageid, page])).values()]
+
+    const searchTerm = itemQuery?.trim().replace(/["\r\n]+/g, ' ').trim()
+    let pages: WikiPage[] = []
+
+    if (searchTerm) {
+      const searchLimit = Math.min(limit, 50)
+      const categorySearchName = upstreamCategory.replace(/_/g, ' ').replace(/"/g, '')
+      const scoped = await wikiSearch(
+        wiki.apiUrl,
+        `incategory:"${categorySearchName}" ${searchTerm}`,
+        searchLimit,
+      )
+        .then((data) => Object.values(data.query?.pages ?? {}).filter(include))
+        .catch(() => [] as WikiPage[])
+      scoped.sort((a, b) => (a.index ?? 999) - (b.index ?? 999))
+
+      const merged = new Map<number, WikiPage>(scoped.map((p) => [p.pageid, p]))
+      if (merged.size < 8) {
+        const broad = await wikiSearch(wiki.apiUrl, searchTerm, Math.min(searchLimit, 30))
+          .then((data) => Object.values(data.query?.pages ?? {}).filter(include))
+          .catch(() => [] as WikiPage[])
+        broad.sort((a, b) => (a.index ?? 999) - (b.index ?? 999))
+        for (const page of broad) {
+          if (!merged.has(page.pageid)) merged.set(page.pageid, page)
+        }
+      }
+      pages = [...merged.values()]
+    } else {
+      pages = await wikiCategoryPages(wiki.apiUrl, upstreamCategory, limit, include)
+      if (!pages.length && host === 'stardewvalleywiki.com' && categoryLabel.toLowerCase() === 'villagers') {
+        const groups = await Promise.all(['NPCs', 'Marriage_candidates'].map((name) =>
+          wikiCategoryPages(wiki.apiUrl, name, limit, include),
+        ))
+        pages = [...new Map(groups.flat().map((page) => [page.pageid, page])).values()]
+      }
+      pages.sort((a, b) => a.title.localeCompare(b.title))
     }
-    return pages.sort((a, b) => a.title.localeCompare(b.title)).slice(0, limit).map((page) => {
+
+    return pages.slice(0, limit).map((page) => {
       const mediaUrl = safeWikiMedia(page.fullurl)
       return {
         title: page.title.slice(0, 200),

@@ -2,7 +2,7 @@ import { getImporter } from '@/lib/importers'
 import { ImporterUserError } from '@/lib/importers/types'
 import { checkRateLimit } from '@/lib/rate-limit'
 import {
-  apiError, importerCollectionIdSchema, importerProviderSchema, invalidInput, readImporterFilters, serverError,
+  apiError, importerCollectionIdSchema, importerProviderSchema, importerSearchSchema, invalidInput, readImporterFilters, serverError,
 } from '@/lib/validation'
 
 export const dynamic = 'force-dynamic'
@@ -22,9 +22,17 @@ export async function GET(request: Request, { params }: { params: Promise<{ prov
   if (!collectionId.success) return invalidInput(collectionId.error)
   const filters = readImporterFilters(plugin, query)
   if (!filters.success) return invalidInput(filters.error)
+  const itemQuery = importerSearchSchema.safeParse(query.get('q') ?? '')
+  if (!itemQuery.success) return invalidInput(itemQuery.error)
 
   try {
-    return Response.json({ items: await plugin.fetchItems(collectionId.data, filters.data) })
+    return Response.json({
+      items: await plugin.fetchItems(
+        collectionId.data,
+        filters.data,
+        itemQuery.data || undefined,
+      ),
+    })
   } catch (error) {
     if (error instanceof ImporterUserError) return apiError(error.status, error.message)
     return serverError(`import ${plugin.id} items`, error)

@@ -146,7 +146,7 @@ describe('Game Characters importer', () => {
 
   it('offers categories instantly and accepts aliases and category labels without credentials', async () => {
     const fetch = mockFetch(() => { throw new Error('Unexpected preset search request') })
-    expect(new Set((await gameWorlds.searchCollections('')).map(({ subtitle }) => subtitle)).size).toBe(21)
+    expect(new Set((await gameWorlds.searchCollections('')).map(({ subtitle }) => subtitle)).size).toBe(22)
     expect((await gameWorlds.searchCollections('BG3')).map(({ id }) => id)).toEqual([
       'wiki:bg3.wiki:Companions', 'wiki:bg3.wiki:Characters',
     ])
@@ -282,6 +282,48 @@ describe('Game Characters importer', () => {
     mockFetch(() => new Response(null, { status: 401 }))
     await expect(gameWorlds.searchCollections('private-test.wiki.gg'))
       .rejects.toMatchObject({ status: 502, message: 'This wiki’s public API is unavailable' })
+  })
+
+  it('searches across the full wiki category when itemQuery is provided', async () => {
+    const queries: string[] = []
+    mockFetch((url) => {
+      expect(url.hostname).toBe('wutheringwaves.fandom.com')
+      expect(url.searchParams.get('generator')).toBe('search')
+      const gsr = url.searchParams.get('gsrsearch') ?? ''
+      queries.push(gsr)
+      if (gsr.startsWith('incategory:')) {
+        return Response.json({
+          query: pages(
+            page(701, 'Yinlin', {
+              index: 1,
+              description: '5-star Electro Resonator',
+              thumbnail: { source: 'https://static.wikia.nocookie.net/wuwa/yinlin.png' },
+              fullurl: 'https://wutheringwaves.fandom.com/wiki/Yinlin',
+            }),
+            page(702, 'Yinlin/Gallery', { index: 2 }),
+          ),
+        })
+      }
+      return Response.json({
+        query: pages(
+          page(701, 'Yinlin', { index: 1 }),
+          page(703, 'Yinlin Companion Story', { index: 2 }),
+        ),
+      })
+    })
+
+    const results = await gameWorlds.fetchItems(
+      'wiki:wutheringwaves.fandom.com:Characters',
+      { limit: '40' },
+      'Yinlin',
+    )
+    expect(queries[0]).toBe('incategory:"Characters" Yinlin')
+    expect(results.map((r) => r.title)).toEqual(['Yinlin', 'Yinlin Companion Story'])
+    expect(results[0]).toMatchObject({
+      title: 'Yinlin',
+      imageUrl: 'https://static.wikia.nocookie.net/wuwa/yinlin.png',
+      sourceExternalId: 'wutheringwaves.fandom.com:701',
+    })
   })
 })
 

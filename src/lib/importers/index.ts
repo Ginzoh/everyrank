@@ -14,7 +14,14 @@ export function getImporter(id: string): ImporterPlugin | undefined {
 }
 
 export function getImporterMetadata() {
-  return importers.map(({ id, name, description, category, badge, searchPlaceholder, filters }) => ({
-    id, name, description, category, badge, searchPlaceholder, filters: filters ?? [],
+  return importers.map(({ id, name, description, category, badge, searchPlaceholder, supportsItemSearch, filters }) => ({
+    id,
+    name,
+    description,
+    category,
+    badge,
+    searchPlaceholder,
+    supportsItemSearch: Boolean(supportsItemSearch),
+    filters: filters ?? [],
   }))
 }
