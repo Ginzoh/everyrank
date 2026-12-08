@@ -984,6 +984,42 @@ select option {
   gap: 8px;
   width: 100%;
 }
+.audio-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.audio-volume {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 104px;
+  max-width: 132px;
+  flex: 0 1 118px;
+}
+.volume-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--field);
+  color: var(--muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.volume-btn:hover {
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+.audio-volume-slider {
+  width: 100%;
+}
 .audio-control {
   position: relative;
   overflow: hidden;

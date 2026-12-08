@@ -1,6 +1,14 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { ExternalLink, Loader2, Pause, Play } from 'lucide-react'
+import {
+  ExternalLink,
+  Loader2,
+  Pause,
+  Play,
+  Volume1,
+  Volume2,
+  VolumeX,
+} from 'lucide-react'
 import {
   AUDIO_MIRROR_EVENT,
   getEffectiveAudioMirror,
@@ -11,11 +19,49 @@ import {
 } from '@/lib/audio-mirror'
 import { parseMediaUrl, type MediaType } from '@/lib/media/parser'
 
+const VOLUME_STORAGE_KEY = 'everyrank:audio-volume'
+const VOLUME_EVENT = 'everyrank:audio-volume-change'
+const DEFAULT_VOLUME = 0.5
+
 let currentAudio: HTMLAudioElement | null = null
 export function stopPreview() {
   currentAudio?.pause()
   currentAudio = null
   window.dispatchEvent(new Event('everyrank:stop-media'))
+}
+
+function readStoredVolume(): { volume: number; muted: boolean } {
+  if (typeof window === 'undefined') {
+    return { volume: DEFAULT_VOLUME, muted: false }
+  }
+  try {
+    const raw = window.localStorage.getItem(VOLUME_STORAGE_KEY)
+    if (!raw) return { volume: DEFAULT_VOLUME, muted: false }
+    const parsed = JSON.parse(raw) as { volume?: number; muted?: boolean }
+    const volume =
+      typeof parsed.volume === 'number' &&
+      Number.isFinite(parsed.volume) &&
+      parsed.volume >= 0 &&
+      parsed.volume <= 1
+        ? parsed.volume
+        : DEFAULT_VOLUME
+    return { volume, muted: Boolean(parsed.muted) }
+  } catch {
+    return { volume: DEFAULT_VOLUME, muted: false }
+  }
+}
+
+function writeStoredVolume(volume: number, muted: boolean): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(
+      VOLUME_STORAGE_KEY,
+      JSON.stringify({ volume, muted }),
+    )
+  } catch {
+    // Ignore storage errors
+  }
+  window.dispatchEvent(new Event(VOLUME_EVENT))
 }
 
 function formatTime(seconds: number): string {
@@ -43,6 +89,8 @@ export default function MediaPreview({
   const [expanded, setExpanded] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
+  const [volume, setVolume] = useState(DEFAULT_VOLUME)
+  const [muted, setMuted] = useState(false)
   const [failed, setFailed] = useState(false)
   const [mirrorRegion, setMirrorRegion] = useState<AudioMirrorRegion>('nae')
   const [mirrorAttempt, setMirrorAttempt] = useState(0)
@@ -58,6 +106,24 @@ export default function MediaPreview({
     window.addEventListener(AUDIO_MIRROR_EVENT, syncMirror)
     return () => window.removeEventListener(AUDIO_MIRROR_EVENT, syncMirror)
   }, [])
+
+  useEffect(() => {
+    const syncVolume = () => {
+      const next = readStoredVolume()
+      setVolume(next.volume)
+      setMuted(next.muted)
+    }
+    syncVolume()
+    window.addEventListener(VOLUME_EVENT, syncVolume)
+    return () => window.removeEventListener(VOLUME_EVENT, syncVolume)
+  }, [])
+
+  useEffect(() => {
+    const el = audio.current
+    if (!el) return
+    el.volume = volume
+    el.muted = muted
+  }, [volume, muted, url, mirrorAttempt])
 
   useEffect(() => {
     setMirrorAttempt(0)
@@ -83,12 +149,17 @@ export default function MediaPreview({
   const isAudio = type === 'audio' || media.mediaType === 'audio'
   const isAmq = isAudio && isAmqAudioUrl(media.cleanUrl)
   const mirrorOrder = getMirrorFallbackOrder(mirrorRegion)
-  const activeRegion = mirrorOrder[Math.min(mirrorAttempt, mirrorOrder.length - 1)]
+  const activeRegion =
+    mirrorOrder[Math.min(mirrorAttempt, mirrorOrder.length - 1)]
   const resolvedAudioSrc = isAmq
     ? rewriteAmqAudioUrl(media.cleanUrl, activeRegion)
     : media.cleanUrl
 
-  const progress = duration > 0 ? Math.min(100, (100 * currentTime) / duration) : 0
+  const progress =
+    duration > 0 ? Math.min(100, (100 * currentTime) / duration) : 0
+  const effectiveVolume = muted ? 0 : volume
+  const VolumeIcon =
+    effectiveVolume === 0 ? VolumeX : effectiveVolume < 0.5 ? Volume1 : Volume2
 
   async function toggleAudio() {
     const el = audio.current
@@ -99,6 +170,8 @@ export default function MediaPreview({
       return
     }
     stopPreview()
+    el.volume = volume
+    el.muted = muted
     currentAudio = el
     if (el.readyState < 3) setBuffering(true)
     try {
@@ -135,6 +208,22 @@ export default function MediaPreview({
     if (el && Number.isFinite(nextTime)) {
       el.currentTime = nextTime
     }
+  }
+
+  function handleVolumeChange(nextVolume: number) {
+    const clamped = Math.min(1, Math.max(0, nextVolume))
+    const nextMuted = clamped === 0
+    setVolume(clamped > 0 ? clamped : volume)
+    setMuted(nextMuted)
+    writeStoredVolume(clamped > 0 ? clamped : volume, nextMuted)
+  }
+
+  function toggleMute() {
+    const nextMuted = !muted
+    const nextVolume = nextMuted ? volume : volume > 0 ? volume : DEFAULT_VOLUME
+    setVolume(nextVolume)
+    setMuted(nextMuted)
+    writeStoredVolume(nextVolume, nextMuted)
   }
 
   const provider = {
@@ -197,39 +286,77 @@ export default function MediaPreview({
             onTimeUpdate={(e) => {
               const a = e.currentTarget
               setCurrentTime(a.currentTime)
-              if (Number.isFinite(a.duration) && a.duration > 0 && a.duration !== duration) {
+              if (
+                Number.isFinite(a.duration) &&
+                a.duration > 0 &&
+                a.duration !== duration
+              ) {
                 setDuration(a.duration)
               }
             }}
           />
-          <button
-            type="button"
-            className={
-              'btn compact secondary audio-control ' +
-              (playing ? 'playing' : '')
-            }
-            onClick={toggleAudio}
-          >
-            {buffering ? (
-              <Loader2 className="spin" />
-            ) : playing ? (
-              <Pause />
-            ) : (
-              <Play />
+          <div className="audio-top-row">
+            <button
+              type="button"
+              className={
+                'btn compact secondary audio-control ' +
+                (playing ? 'playing' : '')
+              }
+              onClick={toggleAudio}
+            >
+              {buffering ? (
+                <Loader2 className="spin" />
+              ) : playing ? (
+                <Pause />
+              ) : (
+                <Play />
+              )}
+              {buffering ? 'Loading…' : playing ? 'Pause' : 'Play preview'}
+              <span className="bars">
+                <i />
+                <i />
+                <i />
+              </span>
+              {!seekVisible && (
+                <span
+                  className="audio-progress"
+                  style={{ width: progress + '%' }}
+                />
+              )}
+            </button>
+            {seekVisible && (
+              <div className="audio-volume">
+                <button
+                  type="button"
+                  className="volume-btn"
+                  aria-label={muted ? 'Unmute audio' : 'Mute audio'}
+                  title={
+                    muted
+                      ? 'Unmute'
+                      : `Mute (${Math.round(effectiveVolume * 100)}%)`
+                  }
+                  onClick={toggleMute}
+                >
+                  <VolumeIcon size={15} />
+                </button>
+                <input
+                  type="range"
+                  className="audio-seek audio-volume-slider"
+                  aria-label="Audio volume"
+                  min={0}
+                  max={1}
+                  step={0.02}
+                  value={effectiveVolume}
+                  style={
+                    {
+                      '--seek-pct': `${Math.round(effectiveVolume * 100)}%`,
+                    } as React.CSSProperties
+                  }
+                  onChange={(e) => handleVolumeChange(Number(e.target.value))}
+                />
+              </div>
             )}
-            {buffering ? 'Loading…' : playing ? 'Pause' : 'Play preview'}
-            <span className="bars">
-              <i />
-              <i />
-              <i />
-            </span>
-            {!seekVisible && (
-              <span
-                className="audio-progress"
-                style={{ width: progress + '%' }}
-              />
-            )}
-          </button>
+          </div>
           {seekVisible && (
             <div className="audio-seek-row">
               <span className="audio-time mono">{formatTime(currentTime)}</span>
