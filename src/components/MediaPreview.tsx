@@ -1,6 +1,14 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { ExternalLink, Loader2, Pause, Play } from 'lucide-react'
+import {
+  AUDIO_MIRROR_EVENT,
+  getEffectiveAudioMirror,
+  getMirrorFallbackOrder,
+  isAmqAudioUrl,
+  rewriteAmqAudioUrl,
+  type AudioMirrorRegion,
+} from '@/lib/audio-mirror'
 import { parseMediaUrl, type MediaType } from '@/lib/media/parser'
 
 let currentAudio: HTMLAudioElement | null = null
@@ -36,7 +44,29 @@ export default function MediaPreview({
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [failed, setFailed] = useState(false)
+  const [mirrorRegion, setMirrorRegion] = useState<AudioMirrorRegion>('nae')
+  const [mirrorAttempt, setMirrorAttempt] = useState(0)
   const media = url ? parseMediaUrl(url) : null
+
+  useEffect(() => {
+    const syncMirror = () => {
+      setMirrorRegion(getEffectiveAudioMirror())
+      setMirrorAttempt(0)
+      setFailed(false)
+    }
+    syncMirror()
+    window.addEventListener(AUDIO_MIRROR_EVENT, syncMirror)
+    return () => window.removeEventListener(AUDIO_MIRROR_EVENT, syncMirror)
+  }, [])
+
+  useEffect(() => {
+    setMirrorAttempt(0)
+    setFailed(false)
+    setCurrentTime(0)
+    setDuration(0)
+    setPlaying(false)
+    setBuffering(false)
+  }, [url])
 
   useEffect(() => {
     const el = audio.current
@@ -51,6 +81,13 @@ export default function MediaPreview({
 
   if (!media) return null
   const isAudio = type === 'audio' || media.mediaType === 'audio'
+  const isAmq = isAudio && isAmqAudioUrl(media.cleanUrl)
+  const mirrorOrder = getMirrorFallbackOrder(mirrorRegion)
+  const activeRegion = mirrorOrder[Math.min(mirrorAttempt, mirrorOrder.length - 1)]
+  const resolvedAudioSrc = isAmq
+    ? rewriteAmqAudioUrl(media.cleanUrl, activeRegion)
+    : media.cleanUrl
+
   const progress = duration > 0 ? Math.min(100, (100 * currentTime) / duration) : 0
 
   async function toggleAudio() {
@@ -73,9 +110,23 @@ export default function MediaPreview({
         currentAudio === el &&
         !(error instanceof DOMException && error.name === 'AbortError')
       ) {
-        setFailed(true)
+        if (isAmq && mirrorAttempt + 1 < mirrorOrder.length) {
+          setMirrorAttempt((n) => n + 1)
+        } else {
+          setFailed(true)
+        }
       }
     }
+  }
+
+  function handleAudioError() {
+    if (isAmq && mirrorAttempt + 1 < mirrorOrder.length) {
+      setMirrorAttempt((n) => n + 1)
+      return
+    }
+    setBuffering(false)
+    setPlaying(false)
+    setFailed(true)
   }
 
   function handleSeek(nextTime: number) {
@@ -105,7 +156,7 @@ export default function MediaPreview({
       {failed || (!isAudio && !media.embedUrl) ? (
         <a
           className="btn secondary compact"
-          href={media.cleanUrl}
+          href={resolvedAudioSrc}
           target="_blank"
           rel="noopener noreferrer"
         >
@@ -116,7 +167,7 @@ export default function MediaPreview({
         <div className="audio-player">
           <audio
             ref={audio}
-            src={media.cleanUrl}
+            src={resolvedAudioSrc}
             preload={preload}
             onLoadedMetadata={(e) => {
               const d = e.currentTarget.duration
@@ -142,11 +193,7 @@ export default function MediaPreview({
               setBuffering(false)
               setCurrentTime(0)
             }}
-            onError={() => {
-              setBuffering(false)
-              setPlaying(false)
-              setFailed(true)
-            }}
+            onError={handleAudioError}
             onTimeUpdate={(e) => {
               const a = e.currentTarget
               setCurrentTime(a.currentTime)

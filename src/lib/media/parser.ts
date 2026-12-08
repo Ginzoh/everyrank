@@ -83,6 +83,7 @@ export function parseMediaUrl(input: string): ParsedMedia | null {
     host === 'audio-ssl.itunes.apple.com' ||
     host === 'a.animethemes.moe' ||
     host === 'naedist.animemusicquiz.com' ||
+    host === 'nawdist.animemusicquiz.com' ||
     host === 'eudist.animemusicquiz.com' ||
     /\.(mp3|m4a|ogg|wav|aac|flac)$/i.test(url.pathname)
   ) {

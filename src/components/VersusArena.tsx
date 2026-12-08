@@ -11,6 +11,7 @@ import {
   ChevronUp,
   Equal,
   FastForward,
+  Globe,
   Keyboard,
   Layers3,
   LogOut,
@@ -50,6 +51,15 @@ import {
   type RecentResult,
   type SavedProgress,
 } from '@/lib/local-storage'
+import {
+  AUDIO_MIRROR_LABELS,
+  detectAudioMirrorRegion,
+  getStoredAudioMirror,
+  isAmqAudioUrl,
+  setStoredAudioMirror,
+  type AudioMirrorPref,
+  type AudioMirrorRegion,
+} from '@/lib/audio-mirror'
 import {
   AZERTY_SHORTCUTS,
   QWERTY_SHORTCUTS,
@@ -157,6 +167,8 @@ export default function VersusArena({
   const [rebinding, setRebinding] = useState<ShortcutAction | null>(null)
   const [shortcutPreset, setShortcutPreset] = useState<ShortcutPreset>('auto')
   const [shortcuts, setShortcuts] = useState<ShortcutMap>(QWERTY_SHORTCUTS)
+  const [audioMirror, setAudioMirror] = useState<AudioMirrorPref>('auto')
+  const [detectedMirror, setDetectedMirror] = useState<AudioMirrorRegion>('nae')
   const [recent, setRecent] = useState<RecentResult | null>(null)
   const [lastCompleted, setLastCompleted] = useState<RecentResult | null>(null)
   const [savedUpdateToken, setSavedUpdateToken] = useState<string | undefined>(
@@ -195,6 +207,8 @@ export default function VersusArena({
         'This list changed or the saved run could not be restored. Start a fresh ranking below.',
       )
     }
+    setAudioMirror(getStoredAudioMirror())
+    setDetectedMirror(detectAudioMirrorRegion())
     // Load saved shortcuts or auto-detect keyboard layout (AZERTY, QWERTY, QWERTZ, etc.)
     const stored = loadStoredShortcuts()
     if (stored && stored.preset !== 'auto') {
@@ -213,6 +227,10 @@ export default function VersusArena({
       }
     }
   }, [list.slug, byId, recentKey])
+  const hasAmqAudio = useMemo(
+    () => items.some((i) => isAmqAudioUrl(i.mediaUrl)),
+    [items],
+  )
   const { availableTags, tagCounts } = useMemo(() => {
     const counts = new Map<string, number>()
     for (const item of items) {
@@ -462,6 +480,28 @@ export default function VersusArena({
             </div>
             <div className="actions">
               <span className="badge">{modes[session.algorithm]}</span>
+              {hasAmqAudio && (
+                <div className="sort-field" title="Audio mirror server">
+                  <Globe size={14} />
+                  <select
+                    aria-label="Audio mirror server"
+                    value={audioMirror}
+                    onChange={(e) => {
+                      const next = e.target.value as AudioMirrorPref
+                      stopPreview()
+                      setAudioMirror(next)
+                      setStoredAudioMirror(next)
+                    }}
+                  >
+                    <option value="auto">
+                      Auto ({AUDIO_MIRROR_LABELS[detectedMirror]})
+                    </option>
+                    <option value="eu">Europe (EU)</option>
+                    <option value="naw">US West / Asia</option>
+                    <option value="nae">US East</option>
+                  </select>
+                </div>
+              )}
               <button
                 disabled={!canUndo(session)}
                 className="btn compact secondary"
