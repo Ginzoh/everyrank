@@ -74,7 +74,7 @@ import {
 import { api, modes, type Item, type ListInfo, type Outcome } from '@/lib/ui-model'
 import { CopyButton, Modal } from './Controls'
 import ItemAvatar from './ItemAvatar'
-import MediaPreview, { stopPreview } from './MediaPreview'
+import MediaPreview, { AudioVolumeControl, stopPreview } from './MediaPreview'
 import ResultsView from './ResultsView'
 
 const modeCards = [
@@ -227,6 +227,10 @@ export default function VersusArena({
       }
     }
   }, [list.slug, byId, recentKey])
+  const hasAudio = useMemo(
+    () => items.some((i) => i.mediaType === 'audio' && Boolean(i.mediaUrl)),
+    [items],
+  )
   const hasAmqAudio = useMemo(
     () => items.some((i) => isAmqAudioUrl(i.mediaUrl)),
     [items],
@@ -480,6 +484,7 @@ export default function VersusArena({
             </div>
             <div className="actions">
               <span className="badge">{modes[session.algorithm]}</span>
+              {hasAudio && <AudioVolumeControl className="hud-volume" />}
               {hasAmqAudio && (
                 <div className="sort-field" title="Audio mirror server">
                   <Globe size={14} />

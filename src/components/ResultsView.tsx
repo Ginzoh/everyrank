@@ -28,7 +28,7 @@ import { rankedPicks, renderCardBlob } from '@/lib/export-card'
 import { rememberResult } from '@/lib/local-storage'
 import { CopyButton, Modal } from './Controls'
 import ItemAvatar from './ItemAvatar'
-import MediaPreview from './MediaPreview'
+import MediaPreview, { AudioVolumeControl } from './MediaPreview'
 import { useTheme } from './ThemeProvider'
 
 export default function ResultsView({
@@ -348,7 +348,12 @@ export default function ResultsView({
       <section className="stack">
         <div className="section-head">
           <h2>Full ranking</h2>
-          <span className="badge">{picks.length} items</span>
+          <div className="actions">
+            {picks.some((p) => p.item.mediaType === 'audio' && p.item.mediaUrl) && (
+              <AudioVolumeControl className="hud-volume" />
+            )}
+            <span className="badge">{picks.length} items</span>
+          </div>
         </div>
         <div className="rank-table">
           {picks.map((p) => (

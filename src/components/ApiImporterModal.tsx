@@ -9,7 +9,7 @@ import type {
 import { api, errorMessage, itemKey, type Draft } from '@/lib/ui-model'
 import { Modal } from './Controls'
 import ItemAvatar from './ItemAvatar'
-import MediaPreview, { stopPreview } from './MediaPreview'
+import MediaPreview, { AudioVolumeControl, stopPreview } from './MediaPreview'
 
 const MAX_LIST_ITEMS = 500
 const MAX_BATCH_ANIME = 150
@@ -301,6 +301,9 @@ function ProviderBrowser({
           >
             Clear
           </button>
+          {batchThemes.items.some((i) => i.mediaType === 'audio' && i.mediaUrl) && (
+            <AudioVolumeControl className="hud-volume" />
+          )}
         </div>
         <div className="import-items">
           {visibleThemes.map((i) => {
@@ -473,6 +476,9 @@ function ProviderBrowser({
             <button className="text-btn" onClick={() => setSelected([])}>
               Clear
             </button>
+            {items.some((i) => i.mediaType === 'audio' && i.mediaUrl) && (
+              <AudioVolumeControl className="hud-volume" />
+            )}
             {isUserLibrary && selected.length > 0 && (
               <span className="muted" style={{ fontSize: 12 }}>
                 {selected.length} selected

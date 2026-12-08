@@ -72,6 +72,76 @@ function formatTime(seconds: number): string {
   return `${mins}:${String(secs).padStart(2, '0')}`
 }
 
+export function AudioVolumeControl({ className }: { className?: string }) {
+  const [volume, setVolume] = useState(DEFAULT_VOLUME)
+  const [muted, setMuted] = useState(false)
+
+  useEffect(() => {
+    const syncVolume = () => {
+      const next = readStoredVolume()
+      setVolume(next.volume)
+      setMuted(next.muted)
+    }
+    syncVolume()
+    window.addEventListener(VOLUME_EVENT, syncVolume)
+    return () => window.removeEventListener(VOLUME_EVENT, syncVolume)
+  }, [])
+
+  const effectiveVolume = muted ? 0 : volume
+  const VolumeIcon =
+    effectiveVolume === 0 ? VolumeX : effectiveVolume < 0.5 ? Volume1 : Volume2
+
+  function handleVolumeChange(nextVolume: number) {
+    const clamped = Math.min(1, Math.max(0, nextVolume))
+    const nextMuted = clamped === 0
+    const storedVol = clamped > 0 ? clamped : volume
+    setVolume(storedVol)
+    setMuted(nextMuted)
+    writeStoredVolume(storedVol, nextMuted)
+  }
+
+  function toggleMute() {
+    const nextMuted = !muted
+    const nextVolume = nextMuted ? volume : volume > 0 ? volume : DEFAULT_VOLUME
+    setVolume(nextVolume)
+    setMuted(nextMuted)
+    writeStoredVolume(nextVolume, nextMuted)
+  }
+
+  return (
+    <div
+      className={'audio-volume' + (className ? ' ' + className : '')}
+      title={`Volume (${Math.round(effectiveVolume * 100)}%)`}
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      <button
+        type="button"
+        className="volume-btn"
+        aria-label={muted ? 'Unmute audio' : 'Mute audio'}
+        onClick={toggleMute}
+      >
+        <VolumeIcon size={15} />
+      </button>
+      <input
+        type="range"
+        className="audio-seek audio-volume-slider"
+        aria-label="Audio volume"
+        min={0}
+        max={1}
+        step={0.02}
+        value={effectiveVolume}
+        style={
+          {
+            '--seek-pct': `${Math.round(effectiveVolume * 100)}%`,
+          } as React.CSSProperties
+        }
+        onChange={(e) => handleVolumeChange(Number(e.target.value))}
+      />
+    </div>
+  )
+}
+
 export default function MediaPreview({
   url,
   type,
@@ -157,9 +227,6 @@ export default function MediaPreview({
 
   const progress =
     duration > 0 ? Math.min(100, (100 * currentTime) / duration) : 0
-  const effectiveVolume = muted ? 0 : volume
-  const VolumeIcon =
-    effectiveVolume === 0 ? VolumeX : effectiveVolume < 0.5 ? Volume1 : Volume2
 
   async function toggleAudio() {
     const el = audio.current
@@ -208,22 +275,6 @@ export default function MediaPreview({
     if (el && Number.isFinite(nextTime)) {
       el.currentTime = nextTime
     }
-  }
-
-  function handleVolumeChange(nextVolume: number) {
-    const clamped = Math.min(1, Math.max(0, nextVolume))
-    const nextMuted = clamped === 0
-    setVolume(clamped > 0 ? clamped : volume)
-    setMuted(nextMuted)
-    writeStoredVolume(clamped > 0 ? clamped : volume, nextMuted)
-  }
-
-  function toggleMute() {
-    const nextMuted = !muted
-    const nextVolume = nextMuted ? volume : volume > 0 ? volume : DEFAULT_VOLUME
-    setVolume(nextVolume)
-    setMuted(nextMuted)
-    writeStoredVolume(nextVolume, nextMuted)
   }
 
   const provider = {
@@ -295,68 +346,34 @@ export default function MediaPreview({
               }
             }}
           />
-          <div className="audio-top-row">
-            <button
-              type="button"
-              className={
-                'btn compact secondary audio-control ' +
-                (playing ? 'playing' : '')
-              }
-              onClick={toggleAudio}
-            >
-              {buffering ? (
-                <Loader2 className="spin" />
-              ) : playing ? (
-                <Pause />
-              ) : (
-                <Play />
-              )}
-              {buffering ? 'Loading…' : playing ? 'Pause' : 'Play preview'}
-              <span className="bars">
-                <i />
-                <i />
-                <i />
-              </span>
-              {!seekVisible && (
-                <span
-                  className="audio-progress"
-                  style={{ width: progress + '%' }}
-                />
-              )}
-            </button>
-            {seekVisible && (
-              <div className="audio-volume">
-                <button
-                  type="button"
-                  className="volume-btn"
-                  aria-label={muted ? 'Unmute audio' : 'Mute audio'}
-                  title={
-                    muted
-                      ? 'Unmute'
-                      : `Mute (${Math.round(effectiveVolume * 100)}%)`
-                  }
-                  onClick={toggleMute}
-                >
-                  <VolumeIcon size={15} />
-                </button>
-                <input
-                  type="range"
-                  className="audio-seek audio-volume-slider"
-                  aria-label="Audio volume"
-                  min={0}
-                  max={1}
-                  step={0.02}
-                  value={effectiveVolume}
-                  style={
-                    {
-                      '--seek-pct': `${Math.round(effectiveVolume * 100)}%`,
-                    } as React.CSSProperties
-                  }
-                  onChange={(e) => handleVolumeChange(Number(e.target.value))}
-                />
-              </div>
+          <button
+            type="button"
+            className={
+              'btn compact secondary audio-control ' +
+              (playing ? 'playing' : '')
+            }
+            onClick={toggleAudio}
+          >
+            {buffering ? (
+              <Loader2 className="spin" />
+            ) : playing ? (
+              <Pause />
+            ) : (
+              <Play />
             )}
-          </div>
+            {buffering ? 'Loading…' : playing ? 'Pause' : 'Play preview'}
+            <span className="bars">
+              <i />
+              <i />
+              <i />
+            </span>
+            {!seekVisible && (
+              <span
+                className="audio-progress"
+                style={{ width: progress + '%' }}
+              />
+            )}
+          </button>
           {seekVisible && (
             <div className="audio-seek-row">
               <span className="audio-time mono">{formatTime(currentTime)}</span>

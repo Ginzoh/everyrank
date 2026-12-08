@@ -984,20 +984,18 @@ select option {
   gap: 8px;
   width: 100%;
 }
-.audio-top-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
 .audio-volume {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-width: 104px;
-  max-width: 132px;
-  flex: 0 1 118px;
+  gap: 8px;
+  min-width: 118px;
+  max-width: 150px;
+}
+.hud-volume {
+  padding: 4px 10px 4px 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--field);
 }
 .volume-btn {
   display: inline-flex;
