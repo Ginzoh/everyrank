@@ -11,6 +11,7 @@ import {
   Database,
   FileText,
   Globe2,
+  HelpCircle,
   Layers3,
   Pencil,
   Plus,
@@ -36,6 +37,14 @@ import { CopyButton, Modal } from './Controls'
 import ApiImporterModal from './ApiImporterModal'
 import ItemAvatar from './ItemAvatar'
 
+const modeHints: Record<keyof typeof modes, string> = {
+  ford_johnson:
+    'Ford-Johnson sort: finds a full 1..N ranking in the fewest possible comparisons (no ties).',
+  merge_ties:
+    'Tie-aware merge sort: lets voters mark matchups as equal so favorites can share a rank.',
+  top_k:
+    'Tournament selection: finds only the Top K favorites from large lists in far fewer clicks.',
+}
 const blank = (): Draft => ({
   title: '',
   subtitle: '',
@@ -556,9 +565,31 @@ export default function ListBuilder({
                 value={cover}
                 change={setCover}
               />
-              <label>
-                Default algorithm
+              <div className="field-group">
+                <div className="label-row">
+                  <label htmlFor="default-algorithm">Default algorithm</label>
+                  <span className="help-tip">
+                    <button
+                      type="button"
+                      className="help-trigger"
+                      aria-label="Explain ranking algorithms"
+                    >
+                      <HelpCircle size={15} />
+                    </button>
+                    <span className="help-popover" role="tooltip">
+                      {Object.entries(modes).map(([key, label]) => (
+                        <span key={key} className="help-item">
+                          <strong>{label}</strong>
+                          <span>
+                            {modeHints[key as keyof typeof modes]}
+                          </span>
+                        </span>
+                      ))}
+                    </span>
+                  </span>
+                </div>
                 <select
+                  id="default-algorithm"
                   value={mode}
                   onChange={(e) => setMode(e.target.value as typeof mode)}
                 >
@@ -568,7 +599,8 @@ export default function ListBuilder({
                     </option>
                   ))}
                 </select>
-              </label>
+                <small className="muted">{modeHints[mode]}</small>
+              </div>
               {mode === 'top_k' && (
                 <label>
                   Default Top-K

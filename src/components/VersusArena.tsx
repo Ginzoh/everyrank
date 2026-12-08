@@ -120,7 +120,12 @@ function MatchCard({
       </button>
       {item.mediaUrl && (
         <div className="match-media">
-          <MediaPreview url={item.mediaUrl} type={item.mediaType} />
+          <MediaPreview
+            url={item.mediaUrl}
+            type={item.mediaType}
+            preload="metadata"
+            showSeekBar
+          />
         </div>
       )}
     </article>
