@@ -759,6 +759,13 @@ export default function ListBuilder({
             <Save />
             {busy ? 'Saving…' : list ? 'Save changes' : 'Publish ranker'}
           </button>
+          <small className="muted">
+            By publishing, you agree to our{' '}
+            <Link className="accent" href="/guidelines">
+              Content Guidelines
+            </Link>{' '}
+            (no illegal content, R18/NSFW, or harassment).
+          </small>
           {mode === 'top_k' && (
             <small>
               Top-K requires at least four items and K smaller than the list.

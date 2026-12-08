@@ -62,11 +62,13 @@ function loadTile(url: string | null): Promise<HTMLCanvasElement | null> {
         const ctx = tile.getContext('2d')!
         const side = Math.min(img.naturalWidth, img.naturalHeight)
         const sx = (img.naturalWidth - side) / 2
-        // Portrait covers (e.g. anime posters) frame better slightly toward the top than dead center.
+        // Tall full-body character renders frame near the top (head/face); posters frame upper-center.
         const sy =
-          img.naturalHeight > img.naturalWidth
-            ? (img.naturalHeight - side) * 0.22
-            : (img.naturalHeight - side) / 2
+          img.naturalHeight > img.naturalWidth * 1.55
+            ? (img.naturalHeight - side) * 0.06
+            : img.naturalHeight > img.naturalWidth * 1.15
+              ? (img.naturalHeight - side) * 0.18
+              : (img.naturalHeight - side) / 2
         ctx.drawImage(img, sx, sy, side, side, 0, 0, 480, 480)
         ctx.getImageData(0, 0, 1, 1)
         finish(tile)
