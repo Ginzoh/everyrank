@@ -1475,8 +1475,56 @@ kbd {
   padding: 24px 0 8px;
   align-items: end;
 }
-.results .size-2 {
+.podium.size-2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.podium.size-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+.segmented-control {
+  display: inline-flex;
+  align-self: flex-start;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--field);
+}
+.segmented-control button {
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 7px 10px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+.segmented-control button:hover:not(:disabled) {
+  color: var(--text);
+}
+.segmented-control button[aria-pressed='true'] {
+  border-color: var(--line-strong);
+  background: var(--surface);
+  color: var(--accent);
+}
+.full-ranking-head,
+.rank-stats {
+  flex-wrap: wrap;
+}
+.rank-stats {
+  display: flex;
+  gap: 5px;
+  margin-top: 6px;
+}
+.rank-delta.up {
+  color: var(--accent);
+}
+.rank-delta.down {
+  color: var(--muted);
+}
+.png-preview-wrap[aria-busy='true'] .png-preview-img {
+  opacity: 0.6;
 }
 .publish-bar {
   display: flex;

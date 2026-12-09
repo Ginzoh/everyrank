@@ -34,20 +34,20 @@ These protect user data and prevent slow disk exhaustion on the VPS.
 ### 4. Community Aggregate Rankings ("Group Consensus")
 - **Why:** Every completed ranking is already auto-saved in `ranking_results`. Showing a combined community ranking makes sharing links with friends far more rewarding.
 - **Plan:**
-  - [ ] Add `GET /api/lists/[slug]/community` computing aggregated scores across saved `ranking_results` (e.g., normalized Borda count / average rank + win count + total plays, requiring a minimum threshold like 2+ plays).
-  - [ ] Display a **Community Ranking** tab or section on `/r/[slug]` and `/result/[id]` so players can compare their personal `#1..#N` against the group average.
+  - [x] Add `GET /api/lists/[slug]/community` with normalized Borda scores, average ranks, and placement counts across saved `ranking_results`.
+  - [x] Display **Community Ranking** on `/r/[slug]` after the first ranking and show personal comparisons on `/result/[id]` after two rankings.
 
 ### 5. Stronger Music Previews (Deezer Fallback / Provider)
 - **Why:** iTunes Search occasionally omits 30-second `previewUrl`s depending on region and label licensing.
 - **Plan:**
-  - [ ] Add a keyless **Deezer Search** importer (or fallback inside `src/lib/importers/itunes.ts`) using `https://api.deezer.com/search` for reliable global 30s MP3 previews + album covers.
-  - [ ] Add unit tests mocking Deezer responses in `src/lib/importers/__tests__/`.
+  - [x] Add a keyless **Deezer Search** importer for 30-second MP3 previews and album covers.
+  - [x] Add unit tests mocking Deezer responses in `src/lib/__tests__/phase2.test.ts`.
 
 ### 6. Flexible PNG Export Lengths
-- **Why:** `src/lib/export-card.ts` currently caps cards at Top 15 (`+X more ranked`). Users with 30–100 item lists often want to share a Top 25 or Top 30 card.
+- **Why:** A Top 15 card can leave out too many picks from lists with 30–100 items.
 - **Plan:**
-  - [ ] Add a compact layout selector inside the PNG preview modal (`Top 10`, `Top 15`, `Top 30 (2-column)`).
-  - [ ] Re-render the canvas blob on demand when switching layout options.
+  - [x] Add a compact layout selector inside the PNG preview modal (`Top 10`, `Top 15`, `Top 30 (2-column)`).
+  - [x] Re-render the canvas blob on demand when switching layout options.
 
 ---
 

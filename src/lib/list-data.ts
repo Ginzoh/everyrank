@@ -8,6 +8,7 @@ import {
   rankingResults,
 } from '@/db/schema'
 import type { ListSummary } from './ui-model'
+import { computeCommunityRanking } from './community-ranking'
 
 export async function publicLists(): Promise<ListSummary[]> {
   await ensureDbReady()
@@ -65,6 +66,17 @@ export const readList = cache(async (slug: string) => {
       .orderBy(rankingItems.position),
   ])
   return list ? { list, items: rows.map((row) => row.item) } : null
+})
+
+export const readCommunityRanking = cache(async (slug: string) => {
+  // readList initializes the database and selects only public list fields.
+  const data = await readList(slug)
+  if (!data) return null
+  const results = await db.select({ rankedItems: rankingResults.rankedItems })
+    .from(rankingResults)
+    .where(eq(rankingResults.listId, data.list.id))
+
+  return { ...data, community: computeCommunityRanking(results, data.items.map(({ id }) => id)) }
 })
 
 export const readResult = cache(async (id: string) => {

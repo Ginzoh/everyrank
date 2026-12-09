@@ -1,5 +1,17 @@
 import { hue, initials, modes, type Item, type Outcome } from './ui-model'
 
+export type ExportCardLayout = 'top10' | 'top15' | 'top30'
+
+const layoutLimits = { top10: 10, top15: 15, top30: 30 }
+
+export function getExportCardLayout(pickCount: number, layout: ExportCardLayout = 'top15') {
+  const visibleCount = Math.min(pickCount, layoutLimits[layout])
+  const detailCount = Math.max(0, visibleCount - 3)
+  const leftCount = layout === 'top30' && detailCount > 1 ? Math.floor(detailCount / 2) : detailCount
+  const rightCount = detailCount - leftCount
+  return { visibleCount, leftCount, rightCount, rowCount: Math.max(leftCount, rightCount) }
+}
+
 export type RankedPick = {
   rank: number
   tied: boolean
@@ -84,12 +96,19 @@ export async function renderCardBlob(
   outcome: Outcome,
   picks: RankedPick[],
   dark: boolean,
+  layout: ExportCardLayout = 'top15',
 ): Promise<Blob> {
-  const visible = picks.slice(0, 15)
+  const { visibleCount, leftCount, rowCount } = getExportCardLayout(picks.length, layout)
+  const visible = picks.slice(0, visibleCount)
   const tiles = await Promise.all(visible.map((p) => loadTile(p.item.imageUrl)))
   const canvas = document.createElement('canvas')
-  const width = 1200,
-    height = 625 + Math.max(0, visible.length - 3) * 70
+  const width = 1200
+  const compact = layout === 'top30'
+  const rowHeight = compact ? 54 : 62
+  const rowStride = compact ? 60 : 70
+  const rowsStart = 542
+  const contentBottom = rowCount ? rowsStart + (rowCount - 1) * rowStride + rowHeight : visibleCount ? 520 : 205
+  const height = contentBottom + 64
   canvas.width = width * 2
   canvas.height = height * 2
   const ctx = canvas.getContext('2d')
@@ -204,12 +223,21 @@ export async function renderCardBlob(
     ctx.textAlign = 'left'
   })
   visible.slice(3).forEach((p, index) => {
-    const y = 542 + index * 70
-    box(50, y, 1100, 62, 12, card)
-    text('#' + p.rank, 68, y + 39, 20, muted, 60, 700, mono)
-    avatar(index + 3, 135, y + 8, 46)
-    text(p.item.title, 201, y + 39, 22, ink, 550)
-    text(p.item.subtitle, 780, y + 39, 17, muted, 350)
+    const rightColumn = index >= leftCount
+    const x = rightColumn ? 610 : 50
+    const y = rowsStart + (rightColumn ? index - leftCount : index) * rowStride
+    box(x, y, compact ? 540 : 1100, rowHeight, 12, card)
+    if (compact) {
+      text('#' + p.rank, x + 14, y + 33, 17, muted, 44, 700, mono)
+      avatar(index + 3, x + 64, y + 8, 38)
+      text(p.item.title, x + 114, y + (p.item.subtitle ? 23 : 33), 19, ink, 410)
+      text(p.item.subtitle, x + 114, y + 43, 14, muted, 410)
+    } else {
+      text('#' + p.rank, x + 18, y + 39, 20, muted, 60, 700, mono)
+      avatar(index + 3, x + 85, y + 8, 46)
+      text(p.item.title, x + 151, y + 39, 22, ink, 550)
+      text(p.item.subtitle, x + 730, y + 39, 17, muted, 350)
+    }
   })
   const more = picks.length - visible.length
   text(

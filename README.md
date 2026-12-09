@@ -13,6 +13,7 @@ Rank anything from **#1 to #N** through fast, head-to-head matchups using minima
   - **AniList Characters** (Anime & Manga characters with role filters: Main, Supporting, All).
   - **AniList OP/ED & My AniList** (Import anime openings/endings with playable MP3 previews via AnisongDB, or load any public AniList user's lists and batch-fetch openings/endings).
   - **iTunes Search** (Artists, Albums, and Songs with high-res artwork + 30s audio previews).
+  - **Deezer** searches artists, albums, and songs with album artwork and 30-second MP3 previews when available. No API key is required.
   - **PokéAPI** (Import by Generation 1–9 or Pokémon Type).
   - **Games** searches Steam and Wikipedia, with ready-to-browse presets for series such as Final Fantasy, Zelda, and Metroid.
   - **Game Characters** imports characters, bosses, factions, and other categories from 21 curated game wikis. Search by game name or enter a supported wiki domain such as `terraria.wiki.gg`.

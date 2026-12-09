@@ -72,6 +72,8 @@ import {
   type ShortcutPreset,
 } from '@/lib/shortcuts'
 import { api, modes, type Item, type ListInfo, type Outcome } from '@/lib/ui-model'
+import type { CommunitySummary } from '@/lib/community-ranking'
+import CommunityRanking from './CommunityRanking'
 import { CopyButton, Modal } from './Controls'
 import ItemAvatar from './ItemAvatar'
 import MediaPreview, { AudioVolumeControl, stopPreview } from './MediaPreview'
@@ -144,12 +146,15 @@ function MatchCard({
 export default function VersusArena({
   list,
   items,
+  community,
   recentKey,
 }: {
   list: ListInfo
   items: Item[]
+  community: CommunitySummary
   recentKey?: string
 }) {
+  const [showCommunity, setShowCommunity] = useState(false)
   const [tags, setTags] = useState<string[]>([])
   const [tagSearch, setTagSearch] = useState('')
   const [tagsExpanded, setTagsExpanded] = useState(false)
@@ -459,6 +464,7 @@ export default function VersusArena({
         list={list}
         items={items}
         outcome={recent.outcome}
+        community={community}
         id={recent.id}
         runKey={recent.key}
         saving={autoSaving}
@@ -694,8 +700,18 @@ export default function VersusArena({
       </div>
     )
   }
-  return (
-    <div className="wrap page-pad setup stack">
+  const setupHeading = (
+    <>
+      {community.totalResults > 0 && (
+        <div className="segmented-control" role="group" aria-label="Ranking view">
+          <button type="button" aria-pressed={!showCommunity} onClick={() => setShowCommunity(false)}>
+            Rank Now
+          </button>
+          <button type="button" aria-pressed={showCommunity} onClick={() => setShowCommunity(true)}>
+            Community Ranking ({community.totalResults})
+          </button>
+        </div>
+      )}
       <section className="panel setup-head">
         <ItemAvatar
           title={list.title}
@@ -731,6 +747,27 @@ export default function VersusArena({
           </div>
         </div>
       </section>
+    </>
+  )
+  if (showCommunity && community.totalResults > 0) {
+    return (
+      <div className="wrap page-pad setup stack">
+        {setupHeading}
+        {community.totalResults === 1 && (
+          <p className="muted">Based on 1 completed ranking — share this link so more people contribute to the consensus!</p>
+        )}
+        <CommunityRanking community={community} byId={byId} showPodium />
+        <div className="actions">
+          <button type="button" className="btn primary" onClick={() => setShowCommunity(false)}>
+            Rank Now <ArrowRight />
+          </button>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div className="wrap page-pad setup stack">
+      {setupHeading}
       {resume && (
         <section className="panel resume row spread">
           <div>

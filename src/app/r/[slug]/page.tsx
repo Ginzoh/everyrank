@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import VersusArena from '@/components/VersusArena'
-import { readList } from '@/lib/list-data'
+import { readCommunityRanking, readList } from '@/lib/list-data'
 import { socialMetadata } from '@/lib/social-metadata'
 
 type Props = {
@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   )
 }
 export default async function RankPage({ params, searchParams }: Props) {
-  const data = await readList((await params).slug)
+  const data = await readCommunityRanking((await params).slug)
   if (!data) notFound()
   return (
     <VersusArena

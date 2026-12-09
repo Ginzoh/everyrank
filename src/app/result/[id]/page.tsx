@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import ResultsView from '@/components/ResultsView'
-import { readResult } from '@/lib/list-data'
+import { readCommunityRanking, readResult } from '@/lib/list-data'
 import { socialMetadata } from '@/lib/social-metadata'
 import { rankedPicks } from '@/lib/export-card'
 
@@ -24,5 +24,6 @@ export default async function ResultPage({ params }: Props) {
   const { id } = await params
   const data = await readResult(id)
   if (!data) notFound()
-  return <ResultsView {...data} id={id} />
+  const aggregate = await readCommunityRanking(data.list.slug)
+  return <ResultsView {...data} id={id} community={aggregate?.community} />
 }
