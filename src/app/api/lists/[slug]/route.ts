@@ -5,6 +5,7 @@ import { db, ensureDbReady, writeTransaction } from '@/db'
 import { publicRankingListColumns, rankingItems, rankingLists } from '@/db/schema'
 import { isAdminToken } from '@/lib/admin-token'
 import { revalidateList } from '@/lib/revalidate-list'
+import { deleteUnreferencedUploads } from '@/lib/uploads-cleanup'
 import { apiError, editTokenSchema, invalidInput, readJson, serverError, slugSchema, updateListSchema } from '@/lib/validation'
 
 const excluded = {
@@ -22,6 +23,19 @@ const excluded = {
 export const dynamic = 'force-dynamic'
 
 type Context = { params: Promise<{ slug: string }> }
+type ListChange = { response: Response; removedUrls?: (string | null)[] }
+
+const itemUploadColumns = { id: rankingItems.id, imageUrl: rankingItems.imageUrl, mediaUrl: rankingItems.mediaUrl }
+
+async function finishListChange(slug: string, { response, removedUrls }: ListChange) {
+  if (removedUrls?.length) {
+    await deleteUnreferencedUploads(removedUrls).catch((error: unknown) => {
+      console.error('EveryRank: clean up removed list uploads', error)
+    })
+  }
+  if (response.ok) revalidateList(slug)
+  return response
+}
 
 function tokenMatches(token: string, hash: string): boolean {
   const actual = createHash('sha256').update(token).digest()
@@ -65,16 +79,18 @@ export async function PATCH(request: Request, { params }: Context) {
 
   try {
     await ensureDbReady()
-    const response = await writeTransaction(async (tx) => {
+    const change = await writeTransaction<ListChange>(async (tx) => {
       const [existing] = await tx.select().from(rankingLists).where(eq(rankingLists.slug, slug.data))
-      if (!existing) return apiError(404, 'List not found')
-      if (!tokenMatches(token.data, existing.editTokenHash)) return apiError(403, 'Invalid edit token')
+      if (!existing) return { response: apiError(404, 'List not found') }
+      if (!tokenMatches(token.data, existing.editTokenHash)) return { response: apiError(403, 'Invalid edit token') }
+
+      const previous = items
+        ? await tx.select(itemUploadColumns).from(rankingItems).where(eq(rankingItems.listId, existing.id))
+        : []
 
       const [list] = await tx.update(rankingLists).set({ ...metadata, updatedAt: new Date() })
         .where(eq(rankingLists.id, existing.id)).returning(publicRankingListColumns)
       if (items) {
-        const previous = await tx.select({ id: rankingItems.id }).from(rankingItems)
-          .where(eq(rankingItems.listId, existing.id))
         const previousIds = new Set(previous.map(({ id }) => id))
         const retainedIds = new Set(items.flatMap(({ id }) => id && previousIds.has(id) ? [id] : []))
         const removedIds = [...previousIds].filter((id) => !retainedIds.has(id))
@@ -97,10 +113,14 @@ export async function PATCH(request: Request, { params }: Context) {
       }
 
       const savedItems = await tx.select().from(rankingItems).where(eq(rankingItems.listId, list.id)).orderBy(rankingItems.position)
-      return Response.json({ list: { ...list, itemCount: savedItems.length }, items: savedItems })
+      const previousUrls = [existing.coverImage, ...previous.flatMap(({ imageUrl, mediaUrl }) => [imageUrl, mediaUrl])]
+      const retainedUrls = new Set([list.coverImage, ...savedItems.flatMap(({ imageUrl, mediaUrl }) => [imageUrl, mediaUrl])])
+      return {
+        response: Response.json({ list: { ...list, itemCount: savedItems.length }, items: savedItems }),
+        removedUrls: previousUrls.filter((url) => url && !retainedUrls.has(url)),
+      }
     })
-    if (response.ok) revalidateList(slug.data)
-    return response
+    return await finishListChange(slug.data, change)
   } catch (error) {
     return serverError('edit list', error)
   }
@@ -119,17 +139,20 @@ export async function DELETE(request: Request, { params }: Context) {
 
   try {
     await ensureDbReady()
-    const response = await writeTransaction(async (tx) => {
+    const change = await writeTransaction<ListChange>(async (tx) => {
       const [list] = await tx.select().from(rankingLists).where(eq(rankingLists.slug, slug.data))
-      if (!list) return apiError(404, 'List not found')
+      if (!list) return { response: apiError(404, 'List not found') }
       if (!isAdmin && (!token.success || !tokenMatches(token.data, list.editTokenHash))) {
-        return apiError(403, 'Invalid edit token')
+        return { response: apiError(403, 'Invalid edit token') }
       }
+      const items = await tx.select(itemUploadColumns).from(rankingItems).where(eq(rankingItems.listId, list.id))
       await tx.delete(rankingLists).where(eq(rankingLists.id, list.id))
-      return Response.json({ deleted: true })
+      return {
+        response: Response.json({ deleted: true }),
+        removedUrls: [list.coverImage, ...items.flatMap(({ imageUrl, mediaUrl }) => [imageUrl, mediaUrl])],
+      }
     })
-    if (response.ok) revalidateList(slug.data)
-    return response
+    return await finishListChange(slug.data, change)
   } catch (error) {
     return serverError('delete list', error)
   }

@@ -24,7 +24,11 @@ function saveUpload(filename: string, bytes: Buffer): Promise<boolean> {
     const entries = await readdir(uploadsDirectory, { withFileTypes: true })
     for (const entry of entries) {
       if (!entry.isFile()) continue
-      totalBytes += (await stat(join(uploadsDirectory, entry.name))).size
+      try {
+        totalBytes += (await stat(join(uploadsDirectory, entry.name))).size
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+      }
       if (totalBytes > maxDirBytes) return false
     }
 
@@ -70,11 +74,12 @@ export async function POST(request: Request) {
   if (!file.success) return invalidInput(file.error)
   const mime = mimeSchema.safeParse(file.data.type)
   if (!mime.success) return invalidInput(mime.error)
+  const kind = form.get('kind')
 
   try {
     const bytes = Buffer.from(await file.data.arrayBuffer())
     if (!matchesMime(bytes, mime.data)) return apiError(400, 'File contents do not match the image type')
-    const filename = `${nanoid()}.${extensions[mime.data]}`
+    const filename = `${kind === 'export' ? 'export-' : ''}${nanoid()}.${extensions[mime.data]}`
     if (!await saveUpload(filename, bytes)) return apiError(507, 'Upload storage limit reached')
     return Response.json({ url: `/api/uploads/${filename}` }, { status: 201 })
   } catch (error) {

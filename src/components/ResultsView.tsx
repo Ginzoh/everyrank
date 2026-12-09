@@ -215,6 +215,7 @@ export default function ResultsView({
     setPngError('')
     try {
       const form = new FormData()
+      form.append('kind', 'export')
       form.append(
         'file',
         new File([pngPreview.blob], `${list.slug}-ranking.png`, {

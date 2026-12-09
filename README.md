@@ -86,16 +86,45 @@ curl -X DELETE -H "x-admin-token: YOUR_ADMIN_TOKEN" \
 
 ### Back up SQLite and uploads
 
-Stop EveryRank briefly for a consistent SQLite snapshot. Archive the entire named volume to include the SQLite files, uploads, and generated signing secret.
+Run the backup on the VPS after rebuilding the application image with the snapshot script. SQLite is snapshotted while EveryRank stays online, including committed writes in the WAL. The archive also includes uploads and the generated result-signing secret when present. Uploads are copied separately and may change while the backup is running.
 
 ```bash
-docker compose stop everyrank
-docker compose run --rm --no-deps -T --user 0 everyrank \
-  tar -czf - -C /app/data . > everyrank-backup.tar.gz
-docker compose start everyrank
+bash scripts/backup-db.sh
+RCLONE_REMOTE=r2:everyrank-backups bash scripts/backup-db.sh
 ```
 
-Keep the archive private. If you set `RESULT_TOKEN_SECRET` in `.env`, store that value securely alongside your deployment configuration.
+The backup defaults to container `everyrank`, directory `/var/backups/everyrank`, and 14 days of local retention. Override these with `CONTAINER_NAME`, `BACKUP_DIR`, and `RETENTION_DAYS`. For off-VPS copies, install and configure `rclone` for the user running the backup, then set `RCLONE_REMOTE`. Configure retention separately on the remote. Keep both copies private. If you set `RESULT_TOKEN_SECRET` in `.env`, store it securely with your deployment configuration.
+
+For nightly backups at 03:00 VPS time, add this to the crontab of a user who can access Docker and write to the backup directory. Adjust the script path and remote for your deployment.
+
+```cron
+0 3 * * * RCLONE_REMOTE=r2:everyrank-backups /bin/bash /opt/everyrank/scripts/backup-db.sh
+```
+
+### Restore a backup
+
+Restore replaces the database and upload directory, so take a fresh backup first if you need the current data. Use a trusted archive and run on the Docker host. The script finds the named volume mounted by the existing container, stops the app, restores the files and ownership, clears stale SQLite WAL and SHM files, and restarts the app. Set `CONTAINER_NAME` if your container has a different name.
+
+```bash
+bash scripts/restore-db.sh /var/backups/everyrank/everyrank-20261209T030000Z.tar.gz
+```
+
+After restoration, open a saved list and its uploaded images to check that both were recovered.
+
+### Clean up orphaned uploads
+
+With `ADMIN_TOKEN` configured as above and exported in your shell, preview the sweep with `dryRun=1`, then run it live. The JSON summary reports the files and bytes the sweep would remove or did remove.
+
+```bash
+curl -fsS -X POST -H "x-admin-token: $ADMIN_TOKEN" \
+  'https://everyrank.yourdomain.com/api/admin/cleanup-uploads?dryRun=1'
+curl -fsS -X POST -H "x-admin-token: $ADMIN_TOKEN" \
+  'https://everyrank.yourdomain.com/api/admin/cleanup-uploads'
+```
+
+The default sweep removes unreferenced uploads aged at least 24 hours and unreferenced `export-` uploads aged at least 30 days. Older PNG links created before export tagging use the 24-hour cutoff. Set `maxAgeHours` (0–8760) and `exportMaxAgeDays` (0–3650) in the query string or a JSON body to change the thresholds.
+
+### Migrate a legacy bind mount
 
 If you're upgrading from the old `./data` bind mount, stop the existing deployment and copy its data into the named volume before starting EveryRank with the new Compose file.
 

@@ -31,6 +31,9 @@ RUN groupadd --system --gid 1001 nodejs && \
 COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+# libSQL loads its platform-specific native binding dynamically, outside Next's file trace.
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules/@libsql ./node_modules/@libsql
+COPY --from=builder --chown=nextjs:nodejs /app/scripts/snapshot-db.mjs ./scripts/snapshot-db.mjs
 
 USER nextjs
 EXPOSE 3000
