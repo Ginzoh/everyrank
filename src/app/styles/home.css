@@ -243,6 +243,9 @@
 .cat-movies .category {
   color: #c7deff;
 }
+.cat-tv .category {
+  color: #7dd3fc;
+}
 .list-body {
   display: flex;
   flex: 1;

@@ -22,8 +22,17 @@ export const categories = [
   'music',
   'games',
   'movies',
+  'tv',
   'custom',
 ] as const
+export const categoryLabels: Record<(typeof categories)[number], string> = {
+  anime: 'Anime',
+  music: 'Music',
+  games: 'Games',
+  movies: 'Movies',
+  tv: 'TV Shows',
+  custom: 'Custom',
+}
 export const modes = {
   ford_johnson: 'Optimal Exact',
   merge_ties: 'Allow Ties',

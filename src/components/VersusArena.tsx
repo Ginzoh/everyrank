@@ -65,7 +65,7 @@ import {
   type ShortcutMap,
   type ShortcutPreset,
 } from '@/lib/shortcuts'
-import { api, modes, type Item, type ListInfo, type Outcome } from '@/lib/ui-model'
+import { api, categoryLabels, modes, type Item, type ListInfo, type Outcome } from '@/lib/ui-model'
 import type { CommunitySummary } from '@/lib/community-ranking'
 import CommunityRanking from './CommunityRanking'
 import { CopyButton, Modal } from './Controls'
@@ -574,7 +574,7 @@ export default function VersusArena({
         <div className="stack">
           <div className="eyebrow">
             <Swords />
-            Versus arena · {list.category}
+            Versus arena · {categoryLabels[list.category]}
           </div>
           <h1>{list.title}</h1>
           <p>{list.description}</p>

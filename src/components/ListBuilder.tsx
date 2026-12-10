@@ -19,6 +19,7 @@ import { nanoid } from 'nanoid'
 import {
   api,
   categories,
+  categoryLabels,
   errorMessage,
   itemKey,
   modes,
@@ -262,7 +263,7 @@ export default function ListBuilder({
                   }
                 >
                   {categories.map((c) => (
-                    <option key={c}>{c}</option>
+                    <option key={c} value={c}>{categoryLabels[c]}</option>
                   ))}
                 </select>
               </label>

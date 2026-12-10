@@ -107,7 +107,7 @@ function ProviderBrowser({
   onImport: (items: Draft[]) => void
 }) {
   const [query, setQuery] = useState('')
-  const autoLoad = provider.id === 'pokeapi' || provider.id === 'games' || provider.id === 'game-worlds'
+  const autoLoad = ['pokeapi', 'games', 'game-worlds', 'movies-tv', 'screen-characters'].includes(provider.id)
   const [term, setTerm] = useState<string | null>(autoLoad ? '' : null)
   const [filters, setFilters] = useState<Record<string, string>>(() =>
     Object.fromEntries(
@@ -349,9 +349,15 @@ function ProviderBrowser({
             {f.label}
             <select
               value={filters[f.id]}
-              onChange={(e) =>
+              onChange={(e) => {
                 setFilters({ ...filters, [f.id]: e.target.value })
-              }
+                if (collection && (f.id === 'media' ||
+                  (f.id === 'kind' && e.target.value === 'EPISODES' && !collection.id.startsWith('tvmaze-show:')))) {
+                  stopPreview()
+                  setCollection(null)
+                  setQuick('')
+                }
+              }}
             >
               {f.options.map((o) => (
                 <option key={o.value} value={o.value}>

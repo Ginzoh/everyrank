@@ -1,5 +1,5 @@
 import { fetchIgdbCharactersForGame, isIgdbConfigured, searchIgdbGamesForCharacters } from './igdb'
-import { isWikiArticle, queryWiki, safeWikiMedia, wikiCategoryPages, wikiSearch, type WikiPage } from './mediawiki'
+import { decodeWikiCategory, fandomWikiApi, isWikiCategoryArticle, queryWiki, safeWikiMedia, wikiCategoryPages, wikiCategorySearch, wikiItemSearchTerm, type WikiPage } from './mediawiki'
 import { ImporterUserError, type ImporterCollection, type ImporterPlugin } from './types'
 
 const standaloneWikis = new Map([
@@ -83,10 +83,12 @@ const wikiSlugAliases = new Map([['sekiro', 'sekiro-shadows-die-twice']])
 export function resolveAllowedWikiApi(host: string): { apiUrl: string; label: string } | null {
   const standalone = standaloneWikis.get(host)
   if (standalone) return { apiUrl: `https://${host}${standalone.path}`, label: standalone.label }
-  if (!/^[a-z0-9-]{2,60}\.(?:fandom\.com|wiki\.gg)$/.test(host) || /[\r\n]/.test(host)) return null
+  const apiUrl = fandomWikiApi(host) ??
+    (/^[a-z0-9-]{2,60}\.wiki\.gg$/.test(host) && !/[\r\n]/.test(host) ? `https://${host}/api.php` : null)
+  if (!apiUrl) return null
   const label = presets.find((preset) => preset.host === host)?.label ??
     host.split('.')[0].split('-').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')
-  return { apiUrl: `https://${host}/api.php`, label }
+  return { apiUrl, label }
 }
 
 function categoryKey(category: string) {
@@ -213,51 +215,20 @@ export const gameWorlds: ImporterPlugin = {
     const [, host, rawCategory] = /^wiki:([^:]+):(.+)$/.exec(collectionId)!
     const wiki = resolveAllowedWikiApi(host)
     if (!wiki) throw new ImporterUserError('Wiki host is not supported')
-    let category: string
-    try {
-      category = decodeURIComponent(rawCategory)
-    } catch {
-      throw new ImporterUserError('Invalid wiki category')
-    }
-    if (!category.trim() || /[\u0000-\u001f\u007f|]/.test(category)) throw new ImporterUserError('Invalid wiki category')
+    const category = decodeWikiCategory(rawCategory)
 
     const categoryLabel = category.replace(/_/g, ' ')
     const preset = presets.find((preset) => preset.host === host)
     const gameLabel = preset?.label ?? wiki.label
     const upstreamCategory = upstreamCategoryTitle(preset, category)
     const indexTitles = [categoryLabel, upstreamCategory.replace(/_/g, ' ')].map((title) => title.toLowerCase())
-    const include = (page: WikiPage) =>
-      isWikiArticle(page) &&
-      !indexTitles.includes(page.title.replace(/_/g, ' ').toLowerCase()) &&
-      !/\/(?:Gallery|Quotes|Dialogue|Lore|Story|Voice-Overs|Media|Companion)$/i.test(page.title) &&
-      !/^[^:/]+:/.test(page.title)
+    const include = (page: WikiPage) => isWikiCategoryArticle(page, indexTitles)
 
-    const searchTerm = itemQuery?.trim().replace(/["\r\n]+/g, ' ').trim()
-    let pages: WikiPage[] = []
+    const searchTerm = wikiItemSearchTerm(itemQuery)
+    let pages: WikiPage[]
 
     if (searchTerm) {
-      const searchLimit = Math.min(limit, 50)
-      const categorySearchName = upstreamCategory.replace(/_/g, ' ').replace(/"/g, '')
-      const scoped = await wikiSearch(
-        wiki.apiUrl,
-        `incategory:"${categorySearchName}" ${searchTerm}`,
-        searchLimit,
-      )
-        .then((data) => Object.values(data.query?.pages ?? {}).filter(include))
-        .catch(() => [] as WikiPage[])
-      scoped.sort((a, b) => (a.index ?? 999) - (b.index ?? 999))
-
-      const merged = new Map<number, WikiPage>(scoped.map((p) => [p.pageid, p]))
-      if (merged.size < 8) {
-        const broad = await wikiSearch(wiki.apiUrl, searchTerm, Math.min(searchLimit, 30))
-          .then((data) => Object.values(data.query?.pages ?? {}).filter(include))
-          .catch(() => [] as WikiPage[])
-        broad.sort((a, b) => (a.index ?? 999) - (b.index ?? 999))
-        for (const page of broad) {
-          if (!merged.has(page.pageid)) merged.set(page.pageid, page)
-        }
-      }
-      pages = [...merged.values()]
+      pages = await wikiCategorySearch(wiki.apiUrl, upstreamCategory, searchTerm, limit, include)
     } else {
       pages = await wikiCategoryPages(wiki.apiUrl, upstreamCategory, limit, include)
       if (!pages.length && host === 'stardewvalleywiki.com' && categoryLabel.toLowerCase() === 'villagers') {

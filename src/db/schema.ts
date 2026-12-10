@@ -1,6 +1,6 @@
 import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 
-export const categories = ['anime', 'music', 'games', 'movies', 'custom'] as const
+export const categories = ['anime', 'music', 'games', 'movies', 'tv', 'custom'] as const
 export const rankingModes = ['ford_johnson', 'merge_ties', 'top_k'] as const
 
 export const rankingLists = sqliteTable('ranking_lists', {

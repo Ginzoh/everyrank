@@ -21,9 +21,10 @@ import {
   Sparkles,
   Swords,
   Trophy,
+  Tv,
 } from 'lucide-react'
 import type { PublicListsPage } from '@/lib/list-data'
-import { api, categories, type ListSummary } from '@/lib/ui-model'
+import { api, categories, categoryLabels, type ListSummary } from '@/lib/ui-model'
 import {
   createdLists,
   recentResults,
@@ -38,6 +39,7 @@ const icons = {
   games: Gamepad2,
   music: Music2,
   movies: Film,
+  tv: Tv,
   custom: Layers3,
 }
 function ListCard({ list }: { list: ListSummary }) {
@@ -56,7 +58,7 @@ function ListCard({ list }: { list: ListSummary }) {
         )}
         <span className="category">
           <Icon size={13} />
-          {list.category}
+          {categoryLabels[list.category]}
         </span>
       </div>
       <div className="list-body">
@@ -305,7 +307,7 @@ export default function HomeClient({ initialPage }: { initialPage: PublicListsPa
                     className={'pill ' + (category === cat ? 'active' : '')}
                   >
                     <Icon />
-                    {cat}
+                    {cat === 'all' ? 'All' : categoryLabels[cat]}
                   </button>
                 )
               })}

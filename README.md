@@ -17,6 +17,8 @@ Rank anything from **#1 to #N** through fast, head-to-head matchups using minima
   - **PokéAPI** (Import by Generation 1–9 or Pokémon Type).
   - **Games** searches Steam and Wikipedia, with ready-to-browse presets for series such as Final Fantasy, Zelda, and Metroid.
   - **Game Characters** imports characters, bosses, factions, and other categories from 21 curated game wikis. Search by game name or enter a supported wiki domain such as `terraria.wiki.gg`.
+  - **Movies & TV Shows** imports titles from TVmaze, iTunes, and Wikipedia, with presets for studios and franchises including Studio Ghibli, Pixar, and Star Wars.
+  - **Movie & TV Characters** imports TVmaze casts and episodes and characters from curated franchise wikis.
   - Add a new source by implementing `ImporterPlugin` in `src/lib/importers/` and registering it in `src/lib/importers/index.ts`.
 - **Rich Media & Sharing**
   - Supports uploaded images (`/api/upload` with magic-byte validation), external image URLs, direct audio previews, YouTube/Spotify/SoundCloud embeds, and bulk text/JSON import.
@@ -44,6 +46,17 @@ IGDB_CLIENT_SECRET=
 ```
 
 Restart EveryRank after setting the credentials. Docker Compose passes both variables from `.env` to the server.
+
+### Optional TMDB integration
+
+Set either server-side variable in `.env` to add TMDB movie and TV searches, top-rated titles, movie collections, and cast results. The read access token takes precedence when both variables are set.
+
+```dotenv
+TMDB_API_KEY=
+TMDB_READ_ACCESS_TOKEN=
+```
+
+Restart EveryRank after changing the credentials. Docker Compose passes both variables from `.env` to the server. TVmaze, iTunes, Wikipedia, and the franchise wikis work without TMDB credentials.
 
 ### Running Tests & Checks
 

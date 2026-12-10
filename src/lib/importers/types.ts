@@ -39,7 +39,7 @@ export interface ImporterPlugin {
   id: string
   name: string
   description: string
-  category: 'anime' | 'music' | 'games' | 'movies' | 'custom'
+  category: 'anime' | 'music' | 'games' | 'movies' | 'tv' | 'custom'
   badge: string
   searchPlaceholder: string
   supportsItemSearch?: boolean
