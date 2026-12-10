@@ -75,6 +75,7 @@ export default function ResultsView({
   const [publishing, setPublishing] = useState(false)
   const [nameSaved, setNameSaved] = useState(false)
   const [showCommunity, setShowCommunity] = useState(false)
+  const [showDelta, setShowDelta] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [pngLayout, setPngLayout] = useState<ExportCardLayout>('top15')
   const [pngPreview, setPngPreview] = useState<{
@@ -385,14 +386,26 @@ export default function ResultsView({
           <div className="actions">
             <h2>Full ranking</h2>
             {availableCommunity && (
-              <div className="segmented-control" role="group" aria-label="Full ranking view">
-                <button type="button" aria-pressed={!showCommunity} onClick={() => setShowCommunity(false)}>
-                  Your Ranking
-                </button>
-                <button type="button" aria-pressed={showCommunity} onClick={() => setShowCommunity(true)}>
-                  Community ({availableCommunity.totalResults})
-                </button>
-              </div>
+              <>
+                <div className="segmented-control" role="group" aria-label="Full ranking view">
+                  <button type="button" aria-pressed={!showCommunity} onClick={() => setShowCommunity(false)}>
+                    Your Ranking
+                  </button>
+                  <button type="button" aria-pressed={showCommunity} onClick={() => setShowCommunity(true)}>
+                    Community ({availableCommunity.totalResults})
+                  </button>
+                </div>
+                {!showCommunity && (
+                  <button
+                    type="button"
+                    aria-pressed={showDelta}
+                    className={'pill ' + (showDelta ? 'active' : '')}
+                    onClick={() => setShowDelta((v) => !v)}
+                  >
+                    Compare vs. avg
+                  </button>
+                )}
+              </>
             )}
           </div>
           <div className="actions">
@@ -426,7 +439,7 @@ export default function ResultsView({
                         <span key={t}>{t}</span>
                       ))}
                     </div>
-                    {consensusRank !== undefined && (
+                    {showDelta && consensusRank !== undefined && (
                       <div className="rank-stats"><RankDelta delta={consensusRank - p.rank} /></div>
                     )}
                   </div>
