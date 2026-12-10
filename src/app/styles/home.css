@@ -1,0 +1,315 @@
+.nav-shell {
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+.navbar {
+  height: 69px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.brand {
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -1.35px;
+  line-height: 1;
+}
+.brand img {
+  margin-right: 10px;
+  border-radius: 9px;
+  box-shadow: 0 3px 16px #7f63ff30;
+}
+.brand span {
+  color: var(--accent);
+}
+.nav-actions {
+  gap: 22px;
+}
+.nav-explore {
+  gap: 7px;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 650;
+}
+.nav-explore:hover {
+  color: var(--accent);
+}
+.navbar .primary {
+  border-radius: 100px;
+  padding-inline: 16px;
+}
+.theme-toggle {
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+}
+.home {
+  padding-top: 25px;
+  padding-bottom: 60px;
+}
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: 356px;
+  overflow: hidden;
+  padding: clamp(28px, 3.8vw, 56px);
+  color: #f8f7ff;
+  background:
+    radial-gradient(ellipse at 63% 70%, #2d204d 0, transparent 58%),
+    linear-gradient(105deg, #141323, #18152b 55%, #151123);
+  border: 1px solid #67609648;
+  border-radius: 22px;
+}
+.hero:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(#a69ad509 1px, transparent 1px),
+    linear-gradient(90deg, #a69ad509 1px, transparent 1px);
+  background-size: 34px 34px;
+  -webkit-mask-image: linear-gradient(110deg, #000, transparent 74%);
+  mask-image: linear-gradient(110deg, #000, transparent 74%);
+}
+.hero-art {
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  height: 100%;
+  width: 56%;
+  background: #0b0517 url('/podium-art.webp') center / auto 100% no-repeat;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 26%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 26%);
+}
+.hero-copy {
+  width: min(52%, 565px);
+}
+.hero .eyebrow {
+  color: #c2b5ff;
+  margin-bottom: 16px;
+}
+.hero h1 {
+  font-size: clamp(45px, 4.6vw, 72px);
+  letter-spacing: -0.065em;
+  line-height: 1.02;
+  font-weight: 800;
+}
+.hero em {
+  font-style: normal;
+  color: #b9a3ff;
+  background: linear-gradient(100deg, #a9a0ff, #d6aafb);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.hero p {
+  margin: 18px 0 22px;
+  font-size: 14px;
+  line-height: 1.75;
+  max-width: 475px;
+  color: #c1bed6;
+}
+.hero-secondary {
+  border-color: #aaa2d25c;
+  color: #eeecf9;
+  background: #262238bf;
+}
+.hero-secondary:hover {
+  background: #312b47;
+}
+.discovery-nav {
+  display: flex;
+  gap: 28px;
+  border-bottom: 1px solid var(--line-strong);
+  margin: 22px 0 26px;
+  scroll-margin-top: 12px;
+}
+.discovery-nav button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 13px;
+}
+.discovery-nav button.selected {
+  color: var(--accent);
+  border-bottom-color: var(--violet);
+}
+.explore-head p,
+.page-intro p {
+  margin-top: 6px;
+}
+
+.filters {
+  margin: 20px 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+.list-card {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition:
+    transform 0.2s,
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.list-card:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--accent) 52%, transparent);
+  box-shadow: var(--shadow);
+}
+
+.list-art {
+  position: relative;
+  aspect-ratio: 1.94;
+  overflow: hidden;
+  background: var(--card);
+}
+.list-art > .avatar,
+.collage .avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  font-size: 36px;
+}
+.list-art:after {
+  content: '';
+  position: absolute;
+  inset: 45% 0 0;
+  background: linear-gradient(transparent, #07081075);
+  pointer-events: none;
+}
+.collage {
+  height: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 2px;
+}
+.category {
+  position: absolute;
+  z-index: 1;
+  bottom: 11px;
+  left: 13px;
+  gap: 5px;
+  border: 1px solid #ffffff36;
+  color: #fff;
+  border-radius: 5px;
+  background: #171323ba;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  padding: 3px 7px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 9px;
+  font-weight: 700;
+}
+.cat-anime .category {
+  color: #f2caff;
+}
+.cat-games .category {
+  color: #b9ffdf;
+}
+.cat-music .category {
+  color: #ffdbbc;
+}
+.cat-movies .category {
+  color: #c7deff;
+}
+.list-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 17px 16px 13px;
+}
+.list-body h3 {
+  font-size: 16px;
+  line-height: 1.38;
+}
+.list-body p {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 7px 0 16px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.list-foot {
+  border-top: 1px solid var(--line);
+  padding-top: 11px;
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.list-foot small,
+.import-note a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.list-foot small,
+.rank-link {
+  font-size: 10px;
+}
+.list-foot svg {
+  width: 12px;
+  height: 12px;
+}
+.rank-link {
+  gap: 3px;
+  margin-left: auto;
+  color: var(--accent);
+  font-weight: 700;
+}
+.import-note {
+  gap: 7px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 27px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.import-note a {
+  color: var(--accent);
+}
+.empty {
+  padding: 40px 22px;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 16px;
+  text-align: center;
+}
+.empty > svg {
+  color: var(--accent);
+}
+.empty p {
+  color: var(--muted);
+}
+.page-intro {
+  margin-bottom: 26px;
+}
+.page-intro .eyebrow {
+  margin-bottom: 12px;
+}

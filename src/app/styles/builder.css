@@ -1,0 +1,209 @@
+.studio-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(315px, 1fr);
+  align-items: start;
+  gap: 22px;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.switch,
+.import-row label,
+.upload-link {
+  flex-direction: row;
+}
+.switch {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.switch small,
+.import-row small,
+.added-row small,
+.rank-row small,
+.match-info small {
+  display: block;
+  font-weight: 500;
+}
+.upload-link {
+  position: relative;
+  width: fit-content;
+  color: var(--accent);
+  align-items: center;
+  margin-top: 7px;
+  cursor: pointer;
+  font-size: 12px;
+}
+.upload-link input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.upload-link:focus-within {
+  outline: 2px solid var(--accent);
+}
+.bulk {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.bulk summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+.bulk summary::-webkit-details-marker {
+  display: none;
+}
+.bulk summary svg {
+  width: 17px;
+}
+.bulk summary svg:last-child {
+  margin-left: auto;
+  transition: transform 0.2s;
+}
+.bulk[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.bulk[open] summary {
+  margin-bottom: 16px;
+}
+.item-sidebar {
+  position: sticky;
+  top: 20px;
+}
+.added-list,
+.import-items {
+  display: flex;
+  flex-direction: column;
+  max-height: 58vh;
+  overflow: auto;
+}
+.added-row,
+.import-row {
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.added-row,
+.small-tools,
+.import-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.added-row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.small-tools {
+  gap: 3px;
+}
+.small-tools button {
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--field);
+}
+.small-tools svg {
+  width: 13px;
+  height: 13px;
+}
+.item-sidebar .fields {
+  grid-template-columns: 1fr;
+}
+.item-sidebar .item-form {
+  padding-block: 14px;
+}
+.item-sidebar .btn.primary {
+  width: 100%;
+}
+
+.modal .import-items {
+  max-height: 43vh;
+}
+.import-row {
+  text-align: left;
+  gap: 12px;
+  background: transparent;
+}
+.import-row strong {
+  display: block;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+.label-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.help-tip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.help-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: help;
+}
+.help-trigger:hover,
+.help-trigger:focus-visible {
+  color: var(--accent);
+  background: var(--tint);
+}
+.help-popover {
+  position: absolute;
+  left: -8px;
+  bottom: calc(100% + 10px);
+  width: min(330px, 82vw);
+  padding: 13px 14px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 14px 40px #0007;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.14s, visibility 0.14s;
+  z-index: 40;
+}
+.help-tip:hover .help-popover,
+.help-tip:focus-within .help-popover {
+  opacity: 1;
+  visibility: visible;
+}
+.help-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  font-weight: 450;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.help-item strong {
+  color: var(--text);
+  font-size: 12px;
+}

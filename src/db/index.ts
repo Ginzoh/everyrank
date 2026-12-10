@@ -7,7 +7,7 @@ import * as schema from './schema'
 import { seedStarterLists } from './seed'
 
 const url = process.env.DATABASE_URL || 'file:./data/everyrank.db'
-export const uploadsDirectory = resolve('data', 'uploads')
+export const uploadsDirectory = resolve(process.env.UPLOADS_DIR || 'data/uploads')
 mkdirSync(uploadsDirectory, { recursive: true })
 
 const local = url.startsWith('file:')

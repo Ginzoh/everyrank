@@ -1,5 +1,7 @@
 'use client'
 import Link from 'next/link'
+import LineupPicker from './LineupPicker'
+import ShortcutsModal from './ShortcutsModal'
 import { useRouter } from 'next/navigation'
 import { nanoid } from 'nanoid'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -7,8 +9,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
-  ChevronDown,
-  ChevronUp,
   Equal,
   FastForward,
   Globe,
@@ -21,10 +21,8 @@ import {
   Plus,
   RotateCcw,
   Scale,
-  Search,
   Swords,
   Trophy,
-  X,
 } from 'lucide-react'
 import {
   canUndo,
@@ -61,13 +59,9 @@ import {
   type AudioMirrorRegion,
 } from '@/lib/audio-mirror'
 import {
-  AZERTY_SHORTCUTS,
   QWERTY_SHORTCUTS,
   detectKeyboardShortcuts,
-  formatKeyLabel,
   loadStoredShortcuts,
-  saveStoredShortcuts,
-  type ShortcutAction,
   type ShortcutMap,
   type ShortcutPreset,
 } from '@/lib/shortcuts'
@@ -169,7 +163,6 @@ export default function VersusArena({
   const [runId, setRunId] = useState('')
   const [exit, setExit] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
-  const [rebinding, setRebinding] = useState<ShortcutAction | null>(null)
   const [shortcutPreset, setShortcutPreset] = useState<ShortcutPreset>('auto')
   const [shortcuts, setShortcuts] = useState<ShortcutMap>(QWERTY_SHORTCUTS)
   const [audioMirror, setAudioMirror] = useState<AudioMirrorPref>('auto')
@@ -240,35 +233,6 @@ export default function VersusArena({
     () => items.some((i) => isAmqAudioUrl(i.mediaUrl)),
     [items],
   )
-  const { availableTags, tagCounts } = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const item of items) {
-      for (const t of new Set(item.tags)) {
-        counts.set(t, (counts.get(t) ?? 0) + 1)
-      }
-    }
-    const sorted = [...counts.keys()].sort(
-      (a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0) || a.localeCompare(b),
-    )
-    return { availableTags: sorted, tagCounts: counts }
-  }, [items])
-  const isLargeTagSet = availableTags.length > 14
-  const normalizedTagSearch = tagSearch.trim().toLowerCase()
-  const filteredTags = useMemo(() => {
-    if (!normalizedTagSearch) return availableTags
-    return availableTags.filter((t) =>
-      t.toLowerCase().includes(normalizedTagSearch),
-    )
-  }, [availableTags, normalizedTagSearch])
-  const displayedTags =
-    !isLargeTagSet || tagsExpanded || normalizedTagSearch
-      ? filteredTags
-      : availableTags.slice(0, 10)
-  const hiddenTagCount = availableTags.length - displayedTags.length
-  const toggleTag = (t: string) =>
-    setTags((prev) =>
-      prev.includes(t) ? prev.filter((v) => v !== t) : [...prev, t],
-    )
   const subset = items.filter(
     (i) => !tags.length || i.tags.some((t) => tags.includes(t)),
   )
@@ -378,54 +342,11 @@ export default function VersusArena({
     [session, exit, finish, runId, tags],
   )
   useEffect(() => {
-    if (!rebinding) return
-    function capture(e: KeyboardEvent) {
-      e.preventDefault()
-      e.stopPropagation()
-      if (e.key === 'Escape') {
-        setRebinding(null)
-        return
-      }
-      if (
-        ['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab'].includes(e.key)
-      ) {
-        return
-      }
-      const next: ShortcutMap = {
-        ...shortcuts,
-        [rebinding!]: {
-          code: e.code,
-          label: formatKeyLabel(e.code, e.key),
-        },
-      }
-      setShortcuts(next)
-      setShortcutPreset('custom')
-      saveStoredShortcuts({ preset: 'custom', bindings: next })
-      setRebinding(null)
-    }
-    window.addEventListener('keydown', capture, true)
-    return () => window.removeEventListener('keydown', capture, true)
-  }, [rebinding, shortcuts])
-  async function applyPreset(preset: Exclude<ShortcutPreset, 'custom'>) {
-    setRebinding(null)
-    if (preset === 'auto') {
-      saveStoredShortcuts(null)
-      setShortcutPreset('auto')
-      setShortcuts(await detectKeyboardShortcuts())
-      return
-    }
-    const bindings = preset === 'azerty' ? AZERTY_SHORTCUTS : QWERTY_SHORTCUTS
-    setShortcutPreset(preset)
-    setShortcuts(bindings)
-    saveStoredShortcuts({ preset, bindings })
-  }
-  useEffect(() => {
     if (
       !session ||
       isComplete(session) ||
       exit ||
       shortcutsOpen ||
-      rebinding ||
       recent
     )
       return
@@ -457,7 +378,7 @@ export default function VersusArena({
     }
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
-  }, [session, act, exit, shortcutsOpen, rebinding, recent, shortcuts])
+  }, [session, act, exit, shortcutsOpen, recent, shortcuts])
   if (recent)
     return (
       <ResultsView
@@ -523,10 +444,7 @@ export default function VersusArena({
               </button>
               <button
                 className="btn compact secondary"
-                onClick={() => {
-                  setRebinding(null)
-                  setShortcutsOpen(true)
-                }}
+                onClick={() => setShortcutsOpen(true)}
               >
                 <Keyboard />
                 Keys
@@ -594,78 +512,13 @@ export default function VersusArena({
           </button>
         </div>
         {shortcutsOpen && (
-          <Modal
-            title="Keyboard shortcuts"
-            onClose={() => {
-              setRebinding(null)
-              setShortcutsOpen(false)
-            }}
-          >
-            <p className="muted">
-              Shortcuts auto-detect your keyboard layout. Switch presets or
-              click any key below to rebind. Arrow keys and Backspace always
-              work too.
-            </p>
-            <div className="pills" style={{ marginBottom: 16 }}>
-              <button
-                className={
-                  'pill ' + (shortcutPreset === 'auto' ? 'active' : '')
-                }
-                onClick={() => applyPreset('auto')}
-              >
-                Auto-detect
-              </button>
-              <button
-                className={
-                  'pill ' + (shortcutPreset === 'azerty' ? 'active' : '')
-                }
-                onClick={() => applyPreset('azerty')}
-              >
-                AZERTY (Q / S / D)
-              </button>
-              <button
-                className={
-                  'pill ' + (shortcutPreset === 'qwerty' ? 'active' : '')
-                }
-                onClick={() => applyPreset('qwerty')}
-              >
-                QWERTY (A / S / D)
-              </button>
-            </div>
-            <div className="shortcut-list">
-              {(
-                [
-                  ['left', 'Pick left', '←'],
-                  ['right', 'Pick right', '→'],
-                  ['tie', 'Tie (when enabled)', '↓'],
-                  ['undo', 'Undo last pick', '⌫'],
-                ] as const
-              ).map(([action, label, secondary]) => (
-                <div key={action} className="shortcut-row">
-                  <span>
-                    <strong>{label}</strong>
-                    <small className="muted"> Also: {secondary}</small>
-                  </span>
-                  <button
-                    type="button"
-                    className={
-                      'btn compact ' +
-                      (rebinding === action ? 'primary' : 'secondary')
-                    }
-                    onClick={() =>
-                      setRebinding(rebinding === action ? null : action)
-                    }
-                  >
-                    {rebinding === action ? (
-                      'Press any key…'
-                    ) : (
-                      <kbd>{shortcuts[action].label}</kbd>
-                    )}
-                  </button>
-                </div>
-              ))}
-            </div>
-          </Modal>
+          <ShortcutsModal
+            shortcutPreset={shortcutPreset}
+            setShortcutPreset={setShortcutPreset}
+            shortcuts={shortcuts}
+            setShortcuts={setShortcuts}
+            onClose={() => setShortcutsOpen(false)}
+          />
         )}
         {exit && (
           <Modal title="Leave this matchup?" onClose={() => setExit(false)}>
@@ -840,143 +693,16 @@ export default function VersusArena({
         </section>
       )}
       {status && <p role="status">{status}</p>}
-      {availableTags.length > 0 && (
-        <section className="panel lineup-panel stack">
-          <div className="row spread lineup-head">
-            <div>
-              <h2>Choose your lineup</h2>
-              {isLargeTagSet && (
-                <small>
-                  Filter by any of {availableTags.length} tags, or rank all{' '}
-                  {items.length} items.
-                </small>
-              )}
-            </div>
-            <div className="row">
-              <span className="badge">
-                {subset.length === items.length
-                  ? `${items.length} items`
-                  : `${subset.length} / ${items.length} items`}
-              </span>
-              {tags.length > 0 && (
-                <button
-                  className="text-btn"
-                  onClick={() => {
-                    setTags([])
-                    setTagSearch('')
-                  }}
-                >
-                  Clear ({tags.length})
-                </button>
-              )}
-            </div>
-          </div>
-
-          {isLargeTagSet && (
-            <div className="lineup-toolbar">
-              <button
-                className={'pill ' + (!tags.length ? 'active' : '')}
-                onClick={() => setTags([])}
-              >
-                All items
-              </button>
-              <label className="search lineup-search">
-                <Search />
-                <input
-                  aria-label="Filter tags"
-                  placeholder={`Search ${availableTags.length} tags…`}
-                  value={tagSearch}
-                  onChange={(e) => setTagSearch(e.target.value)}
-                />
-                {tagSearch && (
-                  <button
-                    type="button"
-                    className="tag-clear-btn"
-                    aria-label="Clear tag search"
-                    onClick={() => setTagSearch('')}
-                  >
-                    <X size={14} />
-                  </button>
-                )}
-              </label>
-              <button
-                className="btn secondary compact"
-                aria-expanded={tagsExpanded}
-                onClick={() => setTagsExpanded((v) => !v)}
-              >
-                {tagsExpanded ? (
-                  <>
-                    Collapse tags <ChevronUp size={15} />
-                  </>
-                ) : (
-                  <>
-                    Browse all {availableTags.length} <ChevronDown size={15} />
-                  </>
-                )}
-              </button>
-            </div>
-          )}
-
-          {isLargeTagSet && tags.length > 0 && (
-            <div className="pills">
-              {tags.map((t) => (
-                <button
-                  key={'selected-' + t}
-                  aria-pressed={true}
-                  className="pill active"
-                  onClick={() => toggleTag(t)}
-                >
-                  {t}
-                  <X size={13} />
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div
-            className={
-              isLargeTagSet && (tagsExpanded || normalizedTagSearch)
-                ? 'tag-tray'
-                : undefined
-            }
-          >
-            <div className="pills">
-              {!isLargeTagSet && (
-                <button
-                  className={'pill ' + (!tags.length ? 'active' : '')}
-                  onClick={() => setTags([])}
-                >
-                  All items
-                </button>
-              )}
-              {displayedTags.map((t) => (
-                <button
-                  key={t}
-                  aria-pressed={tags.includes(t)}
-                  className={'pill ' + (tags.includes(t) ? 'active' : '')}
-                  onClick={() => toggleTag(t)}
-                >
-                  <span>{t}</span>
-                  <span className="pill-count">{tagCounts.get(t)}</span>
-                </button>
-              ))}
-              {isLargeTagSet && !tagsExpanded && !normalizedTagSearch && hiddenTagCount > 0 && (
-                <button
-                  className="pill pill-more"
-                  onClick={() => setTagsExpanded(true)}
-                >
-                  +{hiddenTagCount} more
-                </button>
-              )}
-            </div>
-            {isLargeTagSet && normalizedTagSearch && displayedTags.length === 0 && (
-              <p className="muted" style={{ fontSize: 13 }}>
-                No tags match &ldquo;{tagSearch}&rdquo;.
-              </p>
-            )}
-          </div>
-        </section>
-      )}
+      <LineupPicker
+        items={items}
+        subsetCount={subset.length}
+        tags={tags}
+        setTags={setTags}
+        tagSearch={tagSearch}
+        setTagSearch={setTagSearch}
+        tagsExpanded={tagsExpanded}
+        setTagsExpanded={setTagsExpanded}
+      />
       <section className="stack">
         <h2>Choose a ranking mode</h2>
         <div className="mode-grid">

@@ -56,22 +56,20 @@ These protect user data and prevent slow disk exhaustion on the VPS.
 ### 7. Split Large Client Components
 - **Why:** `ListBuilder.tsx` (~830 lines), `VersusArena.tsx` (~750 lines), and `ApiImporterModal.tsx` (~700 lines) each manage multiple independent concerns, making changes harder to review and test.
 - **Plan:**
-  - [ ] Extract `LineupPicker.tsx` and `ShortcutsModal.tsx` out of `src/components/VersusArena.tsx`.
-  - [ ] Extract `ItemEditorForm.tsx` and `BulkImportPanel.tsx` out of `src/components/ListBuilder.tsx`.
-  - [ ] Extract `UserAnimeBatchStep.tsx` out of `src/components/ApiImporterModal.tsx`.
+  - [x] Extract `LineupPicker.tsx` and `ShortcutsModal.tsx` out of `src/components/VersusArena.tsx`.
+  - [x] Extract `ItemEditorForm.tsx` and `BulkImportPanel.tsx` out of `src/components/ListBuilder.tsx`.
+  - [x] Extract `UserAnimeBatchStep.tsx` out of `src/components/ApiImporterModal.tsx`.
 
 ### 8. Consolidate CSS Architecture
 - **Why:** `src/app/globals.css` is ~1,900 lines of global CSS while Tailwind CSS v4 is installed in `package.json` but largely unused, creating occasional selector collisions (e.g., global `label`/`input` rules affecting custom controls).
 - **Plan:**
-  - [ ] Decide between:
-    - **Option A (Lean CSS Modules):** Remove unused `tailwindcss` / `@tailwindcss/postcss` and split `globals.css` into scoped `*.module.css` files per feature/component.
-    - **Option B (Tailwind-first):** Keep only CSS custom properties/tokens in `globals.css` and gradually move component styling to Tailwind utilities.
+  - [x] **Option A (Lean modular CSS):** Split `globals.css` into six stylesheets and replace unused Tailwind and its PostCSS plugin with an explicit browser reset. Remove the unused packages locally with `yarn remove tailwindcss @tailwindcss/postcss`.
 
 ### 9. API Integration & E2E Smoke Tests
 - **Why:** The 95 existing unit tests cover ranking math, importers, and hardening helpers, but UI flows and full HTTP route chains aren't covered in automated tests yet.
 - **Plan:**
-  - [ ] Add Vitest route integration tests using an in-memory SQLite DB (`file::memory:`) covering list CRUD, edit tokens, admin delete, results auto-save + rename, and upload validation.
-  - [ ] Add a minimal Playwright E2E smoke test (create list -> complete ranking -> view result -> export PNG).
+  - [x] Add Vitest route integration tests with a temporary SQLite database and uploads directory covering list CRUD, edit and admin tokens, result submission and rename, community ranking, and upload validation and cleanup.
+  - [x] Add a standalone HTTP smoke test in CI covering SSR pages, list creation, PNG cover generation, result submission and display, community consensus, and list deletion.
 
 ---
 

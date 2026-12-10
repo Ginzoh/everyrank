@@ -7,19 +7,14 @@ import {
   ArrowRight,
   ArrowUp,
   Check,
-  ChevronDown,
   Database,
-  FileText,
   Globe2,
   HelpCircle,
   Layers3,
   Pencil,
-  Plus,
   Save,
   Trash2,
-  Upload,
 } from 'lucide-react'
-import { z } from 'zod'
 import { nanoid } from 'nanoid'
 import {
   api,
@@ -32,10 +27,11 @@ import {
   type ListInfo,
 } from '@/lib/ui-model'
 import { createdLists, rememberList } from '@/lib/local-storage'
-import { isSafeMediaUrl, parseMediaUrl } from '@/lib/media/parser'
 import { CopyButton, Modal } from './Controls'
 import ApiImporterModal from './ApiImporterModal'
 import ItemAvatar from './ItemAvatar'
+import ItemEditorForm, { ImageField } from './ItemEditorForm'
+import BulkImportPanel from './BulkImportPanel'
 
 const modeHints: Record<keyof typeof modes, string> = {
   ford_johnson:
@@ -45,248 +41,6 @@ const modeHints: Record<keyof typeof modes, string> = {
   top_k:
     'Tournament selection: finds only the Top K favorites from large lists in far fewer clicks.',
 }
-const blank = (): Draft => ({
-  title: '',
-  subtitle: '',
-  tags: [],
-  imageUrl: null,
-  mediaUrl: null,
-  mediaType: 'none',
-  sourceProvider: null,
-  sourceExternalId: null,
-})
-const tagsFrom = (s: string) => [
-  ...new Set(
-    s
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean),
-  ),
-]
-const urlField = z
-  .string()
-  .trim()
-  .max(2048)
-  .refine(
-    (v) => !v || isSafeMediaUrl(v),
-    'Use an HTTP(S) URL or an uploaded image',
-  )
-  .nullable()
-  .optional()
-const draftSchema = z.object({
-  title: z.string().trim().min(1).max(200),
-  subtitle: z.string().trim().max(300).optional(),
-  tags: z.array(z.string().trim().min(1).max(300)).max(30).optional(),
-  imageUrl: urlField,
-  mediaUrl: urlField,
-})
-function normalize(value: unknown): Draft {
-  const fields = draftSchema.parse(value)
-  const media = parseMediaUrl(fields.mediaUrl || '')
-  return {
-    ...blank(),
-    ...fields,
-    subtitle: fields.subtitle ?? '',
-    tags: fields.tags ?? [],
-    imageUrl: fields.imageUrl || media?.thumbnailUrl || null,
-    mediaUrl: media?.cleanUrl || null,
-    mediaType: media?.mediaType || 'none',
-  }
-}
-function ImageField({
-  title,
-  value,
-  change,
-  onUploading,
-}: {
-  title: string
-  value: string
-  change: (s: string) => void
-  onUploading: (busy: boolean) => void
-}) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  async function upload(file?: File) {
-    if (!file) return
-    setBusy(true)
-    onUploading(true)
-    setError('')
-    try {
-      const body = new FormData()
-      body.append('file', file)
-      const data = await api<{ url: string }>('/api/upload', {
-        method: 'POST',
-        body,
-      })
-      change(data.url)
-    } catch (e) {
-      setError(errorMessage(e))
-    } finally {
-      setBusy(false)
-      onUploading(false)
-    }
-  }
-  return (
-    <div>
-      <label>
-        {title}
-        <input
-          value={value}
-          placeholder="Paste an image URL"
-          onChange={(e) => change(e.target.value)}
-        />
-      </label>
-      <label className="upload-link">
-        <Upload size={14} />
-        {busy ? 'Uploading…' : 'Upload image'}
-        <input
-          aria-label={'Upload ' + title}
-          disabled={busy}
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif"
-          onChange={(e) => {
-            void upload(e.target.files?.[0])
-            e.target.value = ''
-          }}
-        />
-      </label>
-      {error && <small role="alert">{error}</small>}
-    </div>
-  )
-}
-function ItemForm({
-  initial,
-  save,
-  cancel,
-}: {
-  initial?: Draft
-  save: (item: Draft) => void
-  cancel?: () => void
-}) {
-  const [draft, setDraft] = useState(initial ?? blank)
-  const [uploading, setUploading] = useState(false)
-  const [tags, setTags] = useState(initial?.tags.join(', ') ?? '')
-  const [error, setError] = useState('')
-  const media = parseMediaUrl(draft.mediaUrl || '')
-  const change = (
-    key: 'imageUrl' | 'mediaUrl' | 'title' | 'subtitle',
-    value: string,
-  ) =>
-    setDraft((prev) => {
-      if (
-        key === 'mediaUrl' &&
-        (!prev.imageUrl ||
-          prev.imageUrl === parseMediaUrl(prev.mediaUrl || '')?.thumbnailUrl)
-      ) {
-        return {
-          ...prev,
-          mediaUrl: value,
-          imageUrl: parseMediaUrl(value)?.thumbnailUrl || null,
-        }
-      }
-      return { ...prev, [key]: value }
-    })
-  return (
-    <form
-      className="stack item-form"
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (uploading) return
-        try {
-          save({
-            ...draft,
-            ...normalize({ ...draft, tags: tagsFrom(tags) }),
-            id: draft.id,
-            sourceProvider: draft.sourceProvider,
-            sourceExternalId: draft.sourceExternalId,
-          })
-          setDraft(blank())
-          setTags('')
-          setError('')
-        } catch (err) {
-          setError(errorMessage(err))
-        }
-      }}
-    >
-      <div className="fields">
-        <label>
-          Item title
-          <input
-            required
-            maxLength={200}
-            value={draft.title}
-            placeholder="e.g. One More Time"
-            onChange={(e) => change('title', e.target.value)}
-          />
-        </label>
-        <label>
-          Subtitle
-          <input
-            maxLength={300}
-            value={draft.subtitle}
-            placeholder="Artist, series, or faction"
-            onChange={(e) => change('subtitle', e.target.value)}
-          />
-        </label>
-        <ImageField
-          onUploading={setUploading}
-          title="Item image"
-          value={draft.imageUrl || ''}
-          change={(s) => change('imageUrl', s)}
-        />
-        <label>
-          Media URL
-          <input
-            placeholder="YouTube, Spotify, SoundCloud, or audio"
-            value={draft.mediaUrl || ''}
-            onChange={(e) => change('mediaUrl', e.target.value)}
-          />
-          {media && (
-            <small className="accent">
-              {
-                {
-                  youtube: 'YouTube Embed',
-                  spotify:
-                    'Spotify ' + (media.cleanUrl.split('/')[3] || 'embed'),
-                  soundcloud: 'SoundCloud Embed',
-                  audio: 'Audio Preview',
-                  link: 'External Link',
-                }[media.mediaType]
-              }
-            </small>
-          )}
-        </label>
-        <label>
-          Tags
-          <input
-            value={tags}
-            placeholder="Separate tags with commas"
-            onChange={(e) => setTags(e.target.value)}
-          />
-        </label>
-        {media?.thumbnailUrl && draft.imageUrl === media.thumbnailUrl && (
-          <div className="row">
-            <ItemAvatar title={draft.title} src={media.thumbnailUrl} />
-            <small>YouTube thumbnail selected</small>
-          </div>
-        )}
-      </div>
-      {error && <p role="alert">{error}</p>}
-      <div className="actions">
-        <button className="btn secondary" disabled={uploading}>
-          <Plus />
-          {initial ? 'Save item' : 'Add item'}
-        </button>
-        {cancel && (
-          <button className="text-btn" type="button" onClick={cancel}>
-            Cancel
-          </button>
-        )}
-      </div>
-    </form>
-  )
-}
-
 export default function ListBuilder({
   list,
   initialItems = [],
@@ -317,7 +71,6 @@ export default function ListBuilder({
   const [filter, setFilter] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
-  const [bulk, setBulk] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -388,52 +141,6 @@ export default function ListBuilder({
           : ''),
     )
     setError('')
-  }
-  function importBulk() {
-    try {
-      const raw = bulk.trim()
-      if (!raw) throw new Error('Paste items first.')
-      const rows: unknown = /^[\[{]/.test(raw)
-        ? JSON.parse(raw)
-        : raw
-            .split(/\r?\n/)
-            .filter((s) => s.trim())
-            .map((line) => {
-              const [title, subtitle = '', imageUrl, mediaUrl, tags = ''] = line
-                .split('|')
-                .map((s) => s.trim())
-              return {
-                title,
-                subtitle,
-                imageUrl,
-                mediaUrl,
-                tags: tagsFrom(tags),
-              }
-            })
-      const data = Array.isArray(rows)
-        ? rows
-        : rows && typeof rows === 'object' && 'items' in rows
-          ? rows.items
-          : null
-      if (!Array.isArray(data))
-        throw new Error(
-          'Use a JSON array of items or an object with an items array.',
-        )
-      add(
-        data.map((row, i) => {
-          try {
-            return normalize(typeof row === 'string' ? { title: row } : row)
-          } catch {
-            throw new Error(
-              'Check the title, tags, or URL on item ' + (i + 1) + '.',
-            )
-          }
-        }),
-      )
-      setBulk('')
-    } catch (e) {
-      setError(errorMessage(e))
-    }
   }
   function move(index: number, step: number) {
     const next = [...items]
@@ -637,28 +344,8 @@ export default function ListBuilder({
                 Import from API
               </button>
             </div>
-            <ItemForm save={(i) => add([i])} />
-            <details className="bulk">
-              <summary>
-                <FileText />
-                Bulk text or JSON import
-                <ChevronDown />
-              </summary>
-              <div className="stack">
-                <label>
-                  One item per line, or a JSON array
-                  <textarea
-                    rows={5}
-                    value={bulk}
-                    placeholder="Title | Subtitle | ImageURL | MediaURL | tag1,tag2"
-                    onChange={(e) => setBulk(e.target.value)}
-                  />
-                </label>
-                <button className="btn secondary" onClick={importBulk}>
-                  Add pasted items
-                </button>
-              </div>
-            </details>
+            <ItemEditorForm save={(i) => add([i])} />
+            <BulkImportPanel add={add} onError={setError} />
           </section>
         </div>
         <aside className="panel stack item-sidebar">
@@ -682,7 +369,7 @@ export default function ListBuilder({
               )
                 return null
               return editing === i.id ? (
-                <ItemForm
+                <ItemEditorForm
                   key={i.id}
                   initial={i}
                   save={(updated) => {
