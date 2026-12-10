@@ -1,12 +1,12 @@
 import { getImporter } from '@/lib/importers'
 import { ImporterUserError } from '@/lib/importers/types'
-import { checkRateLimit } from '@/lib/rate-limit'
+import { enforceRateLimit } from '@/lib/rate-limit'
 import { apiError, importerProviderSchema, importerSearchSchema, invalidInput, readImporterFilters, serverError } from '@/lib/validation'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET(request: Request, { params }: { params: Promise<{ provider: string }> }) {
-  const limited = checkRateLimit(request, { bucket: 'importer-search', limit: 60, windowMs: 60 * 1000 })
+  const limited = await enforceRateLimit(request, { bucket: 'importer-search', limit: 60, windowMs: 60 * 1000 })
   if (limited) return limited
 
   const provider = importerProviderSchema.safeParse((await params).provider)

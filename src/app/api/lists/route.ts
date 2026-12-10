@@ -1,9 +1,9 @@
-import { and, count, desc, eq, sql } from 'drizzle-orm'
 import { createHash } from 'node:crypto'
 import { nanoid } from 'nanoid'
-import { db, ensureDbReady, writeTransaction } from '@/db'
+import { ensureDbReady, writeTransaction } from '@/db'
 import { publicRankingListColumns, rankingItems, rankingLists } from '@/db/schema'
-import { checkRateLimit } from '@/lib/rate-limit'
+import { browsePublicLists } from '@/lib/list-data'
+import { enforceRateLimit } from '@/lib/rate-limit'
 import { revalidateList } from '@/lib/revalidate-list'
 import { createListSchema, invalidInput, listQuerySchema, readJson, serverError } from '@/lib/validation'
 
@@ -14,30 +14,14 @@ export async function GET(request: Request) {
   if (!parsed.success) return invalidInput(parsed.error)
 
   try {
-    await ensureDbReady()
-    const { q, category, sort, limit } = parsed.data
-    const lists = await db.select({ ...publicRankingListColumns, itemCount: count(rankingItems.id) })
-      .from(rankingLists)
-      .leftJoin(rankingItems, eq(rankingItems.listId, rankingLists.id))
-      .where(and(
-        eq(rankingLists.isPublic, true),
-        category ? eq(rankingLists.category, category) : undefined,
-        q ? sql`(instr(lower(${rankingLists.title}), lower(${q})) > 0 OR instr(lower(${rankingLists.description}), lower(${q})) > 0)` : undefined,
-      ))
-      .groupBy(rankingLists.id)
-      .orderBy(
-        ...(sort === 'popular' ? [desc(rankingLists.playsCount)] : []),
-        desc(rankingLists.createdAt), rankingLists.slug,
-      )
-      .limit(limit)
-    return Response.json({ lists })
+    return Response.json(await browsePublicLists(parsed.data))
   } catch (error) {
     return serverError('browse lists', error)
   }
 }
 
 export async function POST(request: Request) {
-  const limited = checkRateLimit(request, { bucket: 'lists', limit: 15, windowMs: 15 * 60 * 1000 })
+  const limited = await enforceRateLimit(request, { bucket: 'lists', limit: 15, windowMs: 15 * 60 * 1000 })
   if (limited) return limited
 
   const parsed = createListSchema.safeParse(await readJson(request))

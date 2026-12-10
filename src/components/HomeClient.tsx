@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowRight,
@@ -22,7 +22,8 @@ import {
   Swords,
   Trophy,
 } from 'lucide-react'
-import { categories, type ListSummary } from '@/lib/ui-model'
+import type { PublicListsPage } from '@/lib/list-data'
+import { api, categories, type ListSummary } from '@/lib/ui-model'
 import {
   createdLists,
   recentResults,
@@ -78,10 +79,21 @@ function ListCard({ list }: { list: ListSummary }) {
     </Link>
   )
 }
-export default function HomeClient({ lists }: { lists: ListSummary[] }) {
-  const [category, setCategory] = useState('all')
-  const [query, setQuery] = useState('')
-  const [sort, setSort] = useState('popular')
+type ExploreFilters = {
+  category: 'all' | ListSummary['category']
+  query: string
+  sort: 'popular' | 'recent'
+}
+
+const defaultFilters: ExploreFilters = { category: 'all', query: '', sort: 'popular' }
+
+export default function HomeClient({ initialPage }: { initialPage: PublicListsPage }) {
+  const [filters, setFilters] = useState(defaultFilters)
+  const { category, query, sort } = filters
+  const [results, setResults] = useState(initialPage)
+  const { lists, total, page, hasMore } = results
+  const [status, setStatus] = useState<'idle' | 'searching' | 'loading-more' | 'search-error' | 'load-error'>('idle')
+  const activeRequest = useRef<AbortController | null>(null)
   const [studio, setStudio] = useState(false)
   const [owned, setOwned] = useState<CreatedList[]>([])
   const [recent, setRecent] = useState<RecentResult[]>([])
@@ -99,21 +111,53 @@ export default function HomeClient({ lists }: { lists: ListSummary[] }) {
       window.removeEventListener('everyrank:explore', explore)
       window.removeEventListener('pageshow', sync)
       window.removeEventListener('storage', sync)
+      activeRequest.current?.abort()
     }
   }, [])
-  const displayed = lists
-    .filter(
-      (l) =>
-        (category === 'all' || category === l.category) &&
-        (l.title + ' ' + l.description)
-          .toLowerCase()
-          .includes(query.trim().toLowerCase()),
-    )
-    .sort(
-      (a, b) =>
-        (sort === 'popular' ? b.playsCount - a.playsCount : 0) ||
-        b.created - a.created,
-    )
+  function browse(nextFilters: ExploreFilters, nextPage = 1, debounceMs = 0) {
+    activeRequest.current?.abort()
+    const controller = new AbortController()
+    activeRequest.current = controller
+    const { signal } = controller
+    const append = nextPage > 1
+    setStatus(append ? 'loading-more' : 'searching')
+
+    async function fetchPage() {
+      const params = new URLSearchParams({
+        page: String(nextPage),
+        limit: String(initialPage.pageSize),
+        sort: nextFilters.sort,
+      })
+      if (nextFilters.category !== 'all') params.set('category', nextFilters.category)
+      if (nextFilters.query.trim()) params.set('q', nextFilters.query.trim())
+
+      try {
+        const next = await api<PublicListsPage>(`/api/lists?${params}`, { signal })
+        if (signal.aborted) return
+        setResults((current) => {
+          if (!append) return next
+          const combined = new Map(current.lists.map((list) => [list.id, list]))
+          for (const list of next.lists) combined.set(list.id, list)
+          return { ...next, lists: Array.from(combined.values()) }
+        })
+        setStatus('idle')
+      } catch {
+        if (!signal.aborted) setStatus(append ? 'load-error' : 'search-error')
+      }
+    }
+
+    if (debounceMs) {
+      const timer = window.setTimeout(fetchPage, debounceMs)
+      signal.addEventListener('abort', () => window.clearTimeout(timer), { once: true })
+    } else {
+      void fetchPage()
+    }
+  }
+
+  function updateFilters(nextFilters: ExploreFilters, debounceMs = 0) {
+    setFilters(nextFilters)
+    browse(nextFilters, 1, debounceMs)
+  }
   return (
     <div className="wrap home">
       <section className="hero">
@@ -240,10 +284,10 @@ export default function HomeClient({ lists }: { lists: ListSummary[] }) {
               <select
                 aria-label="Sort lists"
                 value={sort}
-                onChange={(e) => setSort(e.target.value)}
+                onChange={(e) => updateFilters({ ...filters, sort: e.target.value === 'recent' ? 'recent' : 'popular' })}
               >
                 <option value="popular">Most Popular</option>
-                <option value="new">Newest</option>
+                <option value="recent">Newest</option>
               </select>
             </div>
           </div>
@@ -255,7 +299,9 @@ export default function HomeClient({ lists }: { lists: ListSummary[] }) {
                   <button
                     key={cat}
                     aria-pressed={category === cat}
-                    onClick={() => setCategory(cat)}
+                    onClick={() => {
+                      if (category !== cat) updateFilters({ ...filters, category: cat })
+                    }}
                     className={'pill ' + (category === cat ? 'active' : '')}
                   >
                     <Icon />
@@ -270,28 +316,47 @@ export default function HomeClient({ lists }: { lists: ListSummary[] }) {
                 placeholder="Search rankers…"
                 aria-label="Search rankers"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                maxLength={120}
+                onChange={(e) => updateFilters({ ...filters, query: e.target.value }, 250)}
               />
             </label>
           </div>
-          <div className="card-grid">
-            {displayed.map((l) => (
-              <ListCard key={l.slug} list={l} />
-            ))}
-          </div>
-          {!displayed.length && (
+          {status === 'searching' && <p className="muted explore-status" role="status">Searching…</p>}
+          {status === 'search-error' ? (
             <div className="empty">
-              <ListOrdered />
-              <h3>No matching rankers</h3>
-              <button
-                className="btn secondary"
-                onClick={() => {
-                  setQuery('')
-                  setCategory('all')
-                }}
-              >
-                Clear filters
-              </button>
+              <p role="status">Could not load rankers.</p>
+              <button className="btn secondary" onClick={() => browse(filters)}>Try again</button>
+            </div>
+          ) : (
+            <div aria-busy={status === 'searching' || status === 'loading-more'}>
+              <div className="card-grid">
+                {lists.map((list) => <ListCard key={list.id} list={list} />)}
+              </div>
+              {status !== 'searching' && (
+                lists.length === 0 ? (
+                  <div className="empty">
+                    <ListOrdered />
+                    <h3>No matching rankers</h3>
+                    <button className="btn secondary" onClick={() => updateFilters(defaultFilters)}>
+                      Reset filters
+                    </button>
+                  </div>
+                ) : (hasMore || page > 1) && (
+                  <div className="load-more-bar">
+                    <small className="muted" role="status">Showing {lists.length} of {total}</small>
+                    {status === 'load-error' && <p className="muted" role="status">Could not load more rankers. Try again.</p>}
+                    {hasMore && (
+                      <button
+                        className="btn secondary"
+                        disabled={status === 'loading-more'}
+                        onClick={() => browse(filters, page + 1)}
+                      >
+                        {status === 'loading-more' ? 'Loading…' : 'Load more rankers'}
+                      </button>
+                    )}
+                  </div>
+                )
+              )}
             </div>
           )}
         </section>

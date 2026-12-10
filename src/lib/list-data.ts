@@ -1,5 +1,5 @@
 import { cache } from 'react'
-import { and, count, desc, eq, lt } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, lt, sql } from 'drizzle-orm'
 import { db, ensureDbReady } from '@/db'
 import {
   publicRankingListColumns,
@@ -10,45 +10,74 @@ import {
 import type { ListSummary } from './ui-model'
 import { computeCommunityRanking } from './community-ranking'
 
-export async function publicLists(): Promise<ListSummary[]> {
+export type PublicListsPage = {
+  lists: ListSummary[]
+  total: number
+  page: number
+  pageSize: number
+  hasMore: boolean
+}
+
+export async function browsePublicLists({
+  q,
+  category,
+  sort = 'popular',
+  page = 1,
+  limit = 24,
+}: {
+  q?: string
+  category?: ListSummary['category']
+  sort?: 'popular' | 'recent'
+  page?: number
+  limit?: number
+} = {}): Promise<PublicListsPage> {
   await ensureDbReady()
-  const [lists, images] = await db.batch([
+  const offset = (page - 1) * limit
+  const filter = and(
+    eq(rankingLists.isPublic, true),
+    category ? eq(rankingLists.category, category) : undefined,
+    q ? sql`(instr(lower(${rankingLists.title}), lower(${q})) > 0 OR instr(lower(${rankingLists.description}), lower(${q})) > 0)` : undefined,
+  )
+  const [[{ total }], rows] = await db.batch([
+    db.select({ total: count() }).from(rankingLists).where(filter),
     db
       .select({
         ...publicRankingListColumns,
-        itemCount: count(rankingItems.id),
+        itemCount: db.$count(rankingItems, eq(rankingItems.listId, rankingLists.id)),
       })
       .from(rankingLists)
-      .leftJoin(rankingItems, eq(rankingLists.id, rankingItems.listId))
-      .where(eq(rankingLists.isPublic, true))
-      .groupBy(rankingLists.id)
+      .where(filter)
       .orderBy(
-        desc(rankingLists.playsCount),
+        ...(sort === 'popular' ? [desc(rankingLists.playsCount)] : []),
         desc(rankingLists.createdAt),
-        rankingLists.title,
-      ),
-    db
-      .select({
-        listId: rankingItems.listId,
-        title: rankingItems.title,
-        imageUrl: rankingItems.imageUrl,
-      })
-      .from(rankingItems)
-      .innerJoin(rankingLists, eq(rankingLists.id, rankingItems.listId))
-      .where(and(eq(rankingLists.isPublic, true), lt(rankingItems.position, 4)))
-      .orderBy(rankingItems.position),
+        rankingLists.slug,
+      )
+      .limit(limit)
+      .offset(offset),
   ])
+  const pageIds = rows.map(({ id }) => id)
+  const images = pageIds.length ? await db
+    .select({
+      listId: rankingItems.listId,
+      title: rankingItems.title,
+      imageUrl: rankingItems.imageUrl,
+    })
+    .from(rankingItems)
+    .where(and(inArray(rankingItems.listId, pageIds), lt(rankingItems.position, 4)))
+    .orderBy(rankingItems.position) : []
+
   const covers = new Map<string, ListSummary['thumbnails']>()
   for (const { listId, ...image } of images) {
     const group = covers.get(listId) ?? []
     group.push(image)
     covers.set(listId, group)
   }
-  return lists.map((list) => ({
+  const lists = rows.map((list) => ({
     ...list,
     created: list.createdAt.getTime(),
     thumbnails: covers.get(list.id) ?? [],
   }))
+  return { lists, total, page, pageSize: limit, hasMore: offset + lists.length < total }
 }
 
 export const readList = cache(async (slug: string) => {

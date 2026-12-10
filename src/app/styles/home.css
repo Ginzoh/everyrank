@@ -161,6 +161,16 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
 }
+.explore-status {
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.load-more-bar {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 24px;
+}
 .list-card {
   overflow: hidden;
   display: flex;

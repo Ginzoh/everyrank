@@ -3,12 +3,12 @@ import { eq, sql } from 'drizzle-orm'
 import { nanoid } from 'nanoid'
 import { ensureDbReady, writeTransaction } from '@/db'
 import { rankingItems, rankingLists, rankingResults } from '@/db/schema'
-import { checkRateLimit } from '@/lib/rate-limit'
+import { enforceRateLimit } from '@/lib/rate-limit'
 import { signResultToken } from '@/lib/result-token'
 import { apiError, createResultSchema, invalidInput, readJson, serverError } from '@/lib/validation'
 
 export async function POST(request: Request) {
-  const limited = checkRateLimit(request, { bucket: 'results', limit: 60, windowMs: 15 * 60 * 1000 })
+  const limited = await enforceRateLimit(request, { bucket: 'results', limit: 60, windowMs: 15 * 60 * 1000 })
   if (limited) return limited
 
   const parsed = createResultSchema.safeParse(await readJson(request))

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { nanoid } from 'nanoid'
 import { z } from 'zod'
 import { uploadsDirectory } from '@/db'
-import { checkRateLimit } from '@/lib/rate-limit'
+import { enforceRateLimit } from '@/lib/rate-limit'
 import { apiError, invalidInput, serverError } from '@/lib/validation'
 
 export const runtime = 'nodejs'
@@ -53,7 +53,7 @@ function matchesMime(bytes: Buffer, mime: z.infer<typeof mimeSchema>): boolean {
 }
 
 export async function POST(request: Request) {
-  const limited = checkRateLimit(request, { bucket: 'upload', limit: 25, windowMs: 15 * 60 * 1000 })
+  const limited = await enforceRateLimit(request, { bucket: 'upload', limit: 25, windowMs: 15 * 60 * 1000 })
   if (limited) return limited
 
   if (!/^multipart\/form-data(?:\s*;|$)/i.test(request.headers.get('content-type') ?? '')) {

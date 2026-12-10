@@ -51,6 +51,7 @@ export const listQuerySchema = z.object({
   q: z.string().trim().max(120).default(''),
   category: z.enum(categories).optional(),
   sort: z.enum(['popular', 'recent']).default('popular'),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
   limit: z.coerce.number().int().min(1).max(250).default(24),
 })
 

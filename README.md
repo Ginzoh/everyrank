@@ -64,7 +64,18 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-EveryRank listens on `127.0.0.1:3000` on the VPS by default. For a public deployment with your own reverse proxy, point it at that address and have it replace incoming `X-Forwarded-For` and `X-Real-IP` headers with the client IP. Set `NEXT_PUBLIC_SITE_URL` in `.env` if you want to specify the canonical public URL for social previews. The rate limits and upload quota are designed for one EveryRank server process.
+EveryRank listens on `127.0.0.1:3000` on the VPS by default. For a public deployment with your own reverse proxy, point it at that address and have it replace incoming `X-Forwarded-For` and `X-Real-IP` headers with the client IP. Set `NEXT_PUBLIC_SITE_URL` in `.env` if you want to specify the canonical public URL for social previews. The upload quota is designed for one EveryRank server process.
+
+### Shared rate limiting
+
+EveryRank uses in-memory rate limits by default. To share rate limits across replicas, set the same Upstash Redis REST URL and write-capable token in each replica's `.env`. Docker Compose passes both variables to the server.
+
+```dotenv
+UPSTASH_REDIS_REST_URL=
+UPSTASH_REDIS_REST_TOKEN=
+```
+
+If Upstash times out or returns an error, the server logs a warning and uses its local in-memory limiter for that request.
 
 ### Automatic HTTPS with Caddy
 

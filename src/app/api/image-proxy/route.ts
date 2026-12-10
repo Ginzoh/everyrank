@@ -1,6 +1,6 @@
 import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
-import { checkRateLimit } from '@/lib/rate-limit'
+import { enforceRateLimit } from '@/lib/rate-limit'
 import { apiError } from '@/lib/validation'
 
 export const runtime = 'nodejs'
@@ -109,7 +109,7 @@ async function readBoundedBytes(body: ReadableStream<Uint8Array>): Promise<Uint8
 }
 
 export async function GET(request: Request) {
-  const limited = checkRateLimit(request, { bucket: 'image-proxy', limit: 120, windowMs: 60 * 1000 })
+  const limited = await enforceRateLimit(request, { bucket: 'image-proxy', limit: 120, windowMs: 60 * 1000 })
   if (limited) return limited
 
   const rawUrl = new URL(request.url).searchParams.get('url')?.trim() ?? ''

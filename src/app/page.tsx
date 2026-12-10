@@ -1,7 +1,8 @@
 import HomeClient from '@/components/HomeClient'
-import { publicLists } from '@/lib/list-data'
+import { browsePublicLists } from '@/lib/list-data'
 
 export const dynamic = 'force-dynamic'
 export default async function HomePage() {
-  return <HomeClient lists={await publicLists()} />
+  const initialPage = await browsePublicLists({ page: 1, limit: 16, sort: 'popular' })
+  return <HomeClient initialPage={initialPage} />
 }

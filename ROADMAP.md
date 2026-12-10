@@ -78,9 +78,9 @@ These protect user data and prevent slow disk exhaustion on the VPS.
 ### 10. Server-Side Pagination & Search on Explore (`/`)
 - **Why:** `src/app/page.tsx` currently loads public lists up front and filters client-side; once there are 50–100+ public rankers, paginated server queries will keep initial page loads fast.
 - **Plan:**
-  - [ ] Wire search, category filter, sort, and cursor/page pagination on `HomeClient.tsx` directly to `GET /api/lists`.
+  - [x] Wire search, category filter, sort, and cursor/page pagination on `HomeClient.tsx` directly to `GET /api/lists`.
 
 ### 11. Persistent / Shared Rate Limiting (Multi-Instance Only)
 - **Why:** `src/lib/rate-limit.ts` is in-memory per process (resets on container restart). Fine for a single VPS, only relevant if ever scaling horizontally across multiple containers/servers.
 - **Plan:**
-  - [ ] Swap backing store to Redis/Upstash if running more than one app replica.
+  - [x] Swap backing store to Redis/Upstash if running more than one app replica.
