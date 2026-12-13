@@ -47,6 +47,12 @@ const presets: WikiPreset[] = [
     label: 'Hollow Knight', host: 'hollowknight.wiki', categories: ['Bosses_(Hollow_Knight)', 'Characters_(Hollow_Knight)'], aliases: ['HK'],
     categoryTitles: { 'Characters_(Hollow_Knight)': 'NPCs_(Hollow_Knight)' },
   },
+  {
+    label: 'Hollow Knight: Silksong', host: 'hollowknight.wiki',
+    categories: ['Bosses_(Silksong)', 'Characters_(Silksong)', 'Enemies_(Silksong)'],
+    aliases: ['Silksong', 'HK Silksong', 'Hollow Knight Silksong'],
+    categoryTitles: { 'Characters_(Silksong)': 'NPCs_(Silksong)' },
+  },
   { label: 'Persona 5', host: 'megamitensei.fandom.com', categories: ['Persona_5_Characters'], aliases: ['P5', 'Persona 5 Royal'] },
   {
     label: 'Final Fantasy VII', host: 'finalfantasy.fandom.com', categories: ['Final_Fantasy_VII_characters'], aliases: ['FF7', 'FFVII', 'Final Fantasy 7'],
@@ -95,6 +101,16 @@ function categoryKey(category: string) {
   return category.replace(/ /g, '_')
 }
 
+function findPresetForCategory(host: string, category: string): WikiPreset | undefined {
+  const key = categoryKey(category)
+  return presets.find((entry) =>
+    entry.host === host && (
+      entry.categories.some((value) => categoryKey(value) === key) ||
+      Boolean(entry.categoryTitles && Object.hasOwn(entry.categoryTitles, key))
+    ),
+  ) ?? presets.find((entry) => entry.host === host)
+}
+
 function upstreamCategoryTitle(preset: WikiPreset | undefined, category: string) {
   const key = categoryKey(category)
   const titles = preset?.categoryTitles
@@ -123,9 +139,10 @@ async function discoverCategories(host: string, listCategories: boolean): Promis
   const wiki = resolveAllowedWikiApi(host)
   if (!wiki) return []
 
-  const preset = presets.find((entry) => entry.host === host)
-  const common = (listCategories ? [...commonCategories, ...(preset?.categories ?? [])] : quickCategories)
-    .map((category) => upstreamCategoryTitle(preset, category))
+  const hostPresets = presets.filter((entry) => entry.host === host)
+  const presetCategories = hostPresets.flatMap((entry) => entry.categories)
+  const common = (listCategories ? [...commonCategories, ...presetCategories] : quickCategories)
+    .map((category) => upstreamCategoryTitle(findPresetForCategory(host, category), category))
   const listing = listCategories
     ? queryWiki(wiki.apiUrl, { list: 'allcategories', aclimit: '15', acmin: '3', acprop: 'size' })
       .then((data) => data.query?.allcategories ?? []).catch(() => null)
@@ -152,7 +169,7 @@ async function discoverCategories(host: string, listCategories: boolean): Promis
     if (category.pages && category.pages > 0) counts.set(categoryKey(category['*']), category.pages)
   }
   return [...counts]
-    .filter(([category]) => upstreamCategoryTitle(preset, category) === category)
+    .filter(([category]) => upstreamCategoryTitle(findPresetForCategory(host, category), category) === category)
     .map(([category, count]) => categoryCollection(host, wiki.label, category, count))
     .filter(({ id }) => id.length <= 200 && collectionIdPattern.test(id))
 }
@@ -218,7 +235,7 @@ export const gameWorlds: ImporterPlugin = {
     const category = decodeWikiCategory(rawCategory)
 
     const categoryLabel = category.replace(/_/g, ' ')
-    const preset = presets.find((preset) => preset.host === host)
+    const preset = findPresetForCategory(host, category)
     const gameLabel = preset?.label ?? wiki.label
     const upstreamCategory = upstreamCategoryTitle(preset, category)
     const indexTitles = [categoryLabel, upstreamCategory.replace(/_/g, ' ')].map((title) => title.toLowerCase())

@@ -489,7 +489,13 @@ function ProviderBrowser({
               )
             })}
           </div>
-          {!visible.length && <p className="muted">No matching items.</p>}
+          {!visible.length && (
+            <p className="muted">
+              {items.length || quick.trim()
+                ? 'No matching items.'
+                : 'No items found in this collection.'}
+            </p>
+          )}
           {batchError && <p role="alert">{batchError}</p>}
           {isUserLibrary ? (
             <div className="stack">

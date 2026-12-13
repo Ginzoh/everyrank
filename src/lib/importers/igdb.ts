@@ -19,6 +19,11 @@ interface IgdbCharacter extends NamedEntry {
   games?: Array<{ name: string }>
 }
 
+interface IgdbCharacterGamesRef {
+  id: number
+  games?: Array<number | { id?: number }>
+}
+
 let tokenCache: (Credentials & { token: Promise<Token> }) | undefined
 
 function getCredentials(): Credentials | null {
@@ -155,12 +160,31 @@ export async function searchIgdbGamesForCharacters(query: string): Promise<Impor
   const entries = await igdbQuery<IgdbGame>(
     'games', `fields name, cover.image_id; ${searchClause(query)} limit 10;`,
   )
-  return entries.map((game) => ({
-    id: `igdb-chars:${game.id}`,
-    title: `${game.name} · Characters`,
-    subtitle: 'IGDB characters',
-    imageUrl: igdbImageUrl(game.cover?.image_id),
-  }))
+  const gameIds = entries.map((game) => game.id).filter((id) => Number.isSafeInteger(id) && id > 0)
+  if (!gameIds.length) return []
+
+  const characterRefs = await igdbQuery<IgdbCharacterGamesRef>(
+    'characters', `fields games; where games = (${gameIds.join(',')}); limit 500;`,
+  )
+  const counts = new Map<number, number>()
+  for (const character of characterRefs) {
+    for (const ref of character.games ?? []) {
+      const gameId = typeof ref === 'number' ? ref : ref?.id
+      if (typeof gameId === 'number' && Number.isSafeInteger(gameId)) {
+        counts.set(gameId, (counts.get(gameId) ?? 0) + 1)
+      }
+    }
+  }
+
+  return entries
+    .filter((game) => (counts.get(game.id) ?? 0) > 0)
+    .map((game) => ({
+      id: `igdb-chars:${game.id}`,
+      title: `${game.name} · Characters`,
+      subtitle: 'IGDB characters',
+      imageUrl: igdbImageUrl(game.cover?.image_id),
+      itemCountHint: counts.get(game.id),
+    }))
 }
 
 export async function fetchIgdbCharactersForGame(gameId: number, limit: number): Promise<ImportedItemDraft[]> {

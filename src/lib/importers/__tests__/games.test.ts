@@ -151,6 +151,11 @@ describe('Game Characters importer', () => {
       'wiki:bg3.wiki:Companions', 'wiki:bg3.wiki:Characters',
     ])
     expect(await gameWorlds.searchCollections('agents')).toMatchObject([{ id: 'wiki:valorant.fandom.com:Agents' }])
+    expect((await gameWorlds.searchCollections('silksong')).map(({ id }) => id)).toEqual([
+      'wiki:hollowknight.wiki:Bosses_(Silksong)',
+      'wiki:hollowknight.wiki:Characters_(Silksong)',
+      'wiki:hollowknight.wiki:Enemies_(Silksong)',
+    ])
     expect(fetch).not.toHaveBeenCalled()
   })
 
@@ -234,6 +239,17 @@ describe('Game Characters importer', () => {
     })
     expect(await gameWorlds.fetchItems('wiki:darksouls.fandom.com:Dark_Souls_Bosses')).toMatchObject([
       { title: 'Bell Gargoyles', tags: ['Dark Souls', 'Dark Souls Bosses'] },
+    ])
+  })
+
+  it('resolves multi-game presets sharing a wiki host to the right label and category title', async () => {
+    mockFetch((url) => {
+      expect(url.origin + url.pathname).toBe('https://hollowknight.wiki/mw/api.php')
+      expect(url.searchParams.get('gcmtitle')).toBe('Category:NPCs_(Silksong)')
+      return Response.json({ query: pages(page(1, 'Shakra')) })
+    })
+    expect(await gameWorlds.fetchItems('wiki:hollowknight.wiki:Characters_(Silksong)')).toMatchObject([
+      { title: 'Shakra', tags: ['Hollow Knight: Silksong', 'Characters (Silksong)'] },
     ])
   })
 
@@ -352,10 +368,23 @@ describe('optional IGDB integration', () => {
       }
       if (url.pathname === '/v4/collections') return Response.json([{ id: 3, name: 'Elden Ring Collection' }])
       if (url.pathname === '/v4/characters') {
+        if (body.startsWith('fields games;')) {
+          expect(body).toContain('where games = (1245620,999999); limit 500;')
+          return Response.json([
+            { id: 4, games: [1245620] },
+            { id: 5, games: [1245620] },
+          ])
+        }
         expect(body).toContain('where games = (1245620); limit 80;')
         return Response.json([{ id: 4, name: 'Melina', mug_shot: { image_id: 'portrait' }, games: [{ name: 'Elden Ring' }] }])
       }
       expect(url.pathname).toBe('/v4/games')
+      if (body.startsWith('fields name, cover.image_id;')) {
+        return Response.json([
+          { id: 1245620, name: 'Elden Ring', cover: { image_id: 'cover' } },
+          { id: 999999, name: 'Elden Ring DLC (No Characters)', cover: { image_id: 'dlc' } },
+        ])
+      }
       return Response.json([{
         id: 1245620, name: 'Elden Ring', cover: { image_id: 'cover' },
         first_release_date: 1645747200, genres: [{ name: 'Role-playing (RPG)' }], url: 'https://www.igdb.com/games/elden-ring',
@@ -379,9 +408,11 @@ describe('optional IGDB integration', () => {
       expect.stringContaining('where franchise = 2 | franchises = (2);'),
       expect.stringContaining('where collections = (3);'),
     ])
-    expect((await gameWorlds.searchCollections('Elden Ring')).at(-1)).toMatchObject({
-      id: 'igdb-chars:1245620', title: 'Elden Ring · Characters',
+    const eldenWorlds = await gameWorlds.searchCollections('Elden Ring')
+    expect(eldenWorlds.at(-1)).toMatchObject({
+      id: 'igdb-chars:1245620', title: 'Elden Ring · Characters', itemCountHint: 2,
     })
+    expect(eldenWorlds.some((entry) => entry.id === 'igdb-chars:999999')).toBe(false)
     expect(tokenRequests).toBe(1)
     vi.setSystemTime(new Date('2025-01-01T00:01:00Z'))
     expect(await gameWorlds.fetchItems('igdb-chars:1245620', { limit: '80' })).toMatchObject([{
